@@ -1,0 +1,201 @@
+name: mediflow-microservices
+
+services:
+  # 1. PostgreSQL 15 Primary
+  postgres:
+    image: postgres:15-alpine
+    container_name: mediflow_postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mediflow}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "${DB_PORT:-15440}:5432"
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+    command: postgres -c max_connections=300 -c shared_buffers=512MB -c work_mem=16MB
+
+  # 2. PgBouncer High-Concurrency Connection Pooler
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: mediflow_pgbouncer
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-mediflow}
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 2000
+      DEFAULT_POOL_SIZE: 50
+      MIN_POOL_SIZE: 10
+      RESERVE_POOL_SIZE: 10
+    ports:
+      - "6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+  # 3. Redis 7 Distributed Cache & Event Bus
+  redis:
+    image: redis:7-alpine
+    container_name: mediflow_redis
+    ports:
+      - "${REDIS_PORT:-6385}:6379"
+    volumes:
+      - redis_data_prod:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-h", "127.0.0.1", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+
+  # 4. MinIO S3 Object Storage
+  minio:
+    image: minio/minio:latest
+    container_name: mediflow_minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin123}
+    ports:
+      - "${MINIO_PORT:-29000}:9000"
+      - "${MINIO_CONSOLE_PORT:-29001}:9001"
+    volumes:
+      - minio_data_prod:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+  # 5. Auth & IAM Microservice
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: mediflow_auth_service
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: ${DB_NAME:-mediflow}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:-mediflow-jwt-secret-key-production}
+    depends_on:
+      - pgbouncer
+      - redis
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+  # 6. Sales & POS Microservice (High-Throughput for 200 Branches)
+  sales-service:
+    build:
+      context: ./services/sales-service
+      dockerfile: Dockerfile
+    container_name: mediflow_sales_service
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: ${DB_NAME:-mediflow}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:-mediflow-jwt-secret-key-production}
+    depends_on:
+      - pgbouncer
+      - redis
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+  # 7. Inventory & Stock Microservice
+  inventory-service:
+    build:
+      context: ./services/inventory-service
+      dockerfile: Dockerfile
+    container_name: mediflow_inventory_service
+    environment:
+      NODE_ENV: production
+      PORT: "3003"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: ${DB_NAME:-mediflow}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:-mediflow-jwt-secret-key-production}
+    depends_on:
+      - pgbouncer
+      - redis
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+  # 8. API Gateway (Nginx Layer 7 Router & Rate-Limiter)
+  api-gateway:
+    image: nginx:alpine
+    container_name: mediflow_api_gateway
+    volumes:
+      - ./docker/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    depends_on:
+      - auth-service
+      - sales-service
+      - inventory-service
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+  # 9. React Vite Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    container_name: mediflow_frontend
+    ports:
+      - "${FRONTEND_PORT:-9084}:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - mediflow-mesh
+    restart: unless-stopped
+
+volumes:
+  postgres_data_prod:
+  redis_data_prod:
+  minio_data_prod:
+
+networks:
+  mediflow-mesh:
+    driver: bridge

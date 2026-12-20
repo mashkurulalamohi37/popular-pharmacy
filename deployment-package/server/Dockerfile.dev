@@ -1,0 +1,23 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install curl for healthchecks and development tools
+RUN apk add --no-cache curl bash
+
+# Copy package files first
+COPY package*.json ./
+
+# Install all dependencies (including dev dependencies) inside the container
+# This ensures platform-specific binaries (like esbuild) are installed for Linux
+RUN npm install
+
+# Copy application code (but NOT node_modules - we install those in the container)
+COPY . .
+
+# Expose port and debug port
+EXPOSE 3001 9229
+
+# Start application in dev mode with tsx watch
+CMD ["npm", "run", "dev"]
+

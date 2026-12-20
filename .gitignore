@@ -1,0 +1,72 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Testing
+coverage
+
+# Production
+build
+dist
+
+# Misc
+.DS_Store
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+*.log
+
+# Dev watchdog runtime state (see scripts/dev-*.ps1)
+logs/
+*.pid
+
+# Editor directories and files
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Docker
+.docker
+
+# SSL certificates
+docker/nginx/ssl/*
+!docker/nginx/ssl/.gitkeep
+mediflow-deploy.zip
+mediflow-deployment-*.zip
+mediflow_backup.dump
+mediflow_database_backup*.sql
+mediflow_database_backup*.zip
+
+*.tar.gz
+*.tar.gz.bak
+data/
+scratch/
+server/scratch/
+.system_generated/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+
+*.mp4
+*.avi
+*.mov
+*.wmv
+
+
+# Python test coverage
+.coverage
+htmlcov/

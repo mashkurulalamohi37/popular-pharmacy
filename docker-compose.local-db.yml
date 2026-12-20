@@ -1,0 +1,53 @@
+# Local infrastructure only: PostgreSQL, Redis, MinIO.
+# Run Express + Vite on the host; point server/.env at localhost and the ports below.
+#
+#   docker compose -f docker-compose.local-db.yml up -d
+#
+# Then in server/.env set at least:
+#   DB_HOST=localhost
+#   DB_HOST_PORT=15432
+#   (and JWT_SECRET, MINIO_*, etc. — see server/.env.example)
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: mediflow-postgres-local
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mediflow}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "${DB_HOST_PORT:-15432}:5432"
+    volumes:
+      - mediflow_postgres_local:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: mediflow-redis-local
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    container_name: mediflow-minio-local
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin123}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - mediflow_minio_local:/data
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+
+volumes:
+  mediflow_postgres_local:
+  mediflow_minio_local:

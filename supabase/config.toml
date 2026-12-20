@@ -1,0 +1,7 @@
+project_id = "nmwzsfwgbtxdpxvohikn"
+
+[functions.prescription-ocr]
+verify_jwt = false
+
+[functions.check-drug-interactions]
+verify_jwt = false

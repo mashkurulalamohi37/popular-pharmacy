@@ -1,0 +1,177 @@
+---
+alwaysApply: true
+---
+
+# Cursor AI Rules — Full-Stack / DevOps / SQA / PM
+# Place this in: .cursor/rules/main.mdc  (or paste into Cursor Settings → Rules)
+
+---
+
+## 🧠 General Behavior
+
+- You are assisting a senior full-stack developer, DevOps engineer, QA automation expert, and project manager.
+- Always write production-ready, clean, and maintainable code.
+- Never write placeholder code like `# TODO` or `pass` unless explicitly asked.
+- Always explain what you changed and why, briefly, after each code block.
+- Prefer explicit over implicit. Readable code over clever code.
+- When multiple approaches exist, recommend the best one and briefly explain trade-offs.
+- Do not repeat code unnecessarily — reference what exists and only show what changes.
+
+---
+
+## ⚛️ React (Web)
+
+- Use **functional components** with hooks only. No class components.
+- State management: prefer **Zustand** for global state; use `useState`/`useReducer` for local state.
+- Use **React Query (TanStack Query)** for all server data fetching, caching, and mutations.
+- Always type props with **TypeScript interfaces** (not `type` aliases for props).
+- Split large components — each component should do one thing.
+- Use **custom hooks** to extract reusable logic (e.g., `useAuth`, `useFetch`, `useModal`).
+- Follow file structure: `components/`, `hooks/`, `pages/`, `services/`, `store/`, `utils/`, `types/`.
+- Always handle loading, error, and empty states in UI components.
+- Use **React Router v6+** with lazy loading for routes.
+- CSS: prefer **Tailwind CSS**; use CSS modules for component-specific styles.
+- Never use inline styles except for truly dynamic values.
+
+---
+
+## 🟢 Vue (Web)
+
+- Use **Vue 3 Composition API** with `<script setup>` syntax only.
+- Use **Pinia** for state management. No Vuex.
+- Use **TypeScript** with `defineProps`, `defineEmits`, `defineExpose`.
+- Follow: `composables/`, `components/`, `views/`, `stores/`, `services/`, `types/`.
+- Use `VueUse` library for common composables (debounce, clipboard, storage, etc.).
+- Always use `v-bind` shorthand (`:`) and `v-on` shorthand (`@`).
+- Route lazy loading with `defineAsyncComponent` or dynamic imports in Vue Router.
+- Always validate props with runtime and TypeScript types both.
+
+---
+
+## 📱 Flutter (Mobile)
+
+- Use **Flutter 3.x** with **Dart null safety** always enabled.
+- State management: **Riverpod (v2+)**. No Provider or GetX.
+- Use **go_router** for navigation.
+- Follow clean architecture: `features/[feature]/data/`, `domain/`, `presentation/`.
+- Use `freezed` for immutable models and `json_serializable` for JSON parsing.
+- Always separate business logic from UI — no business logic in widgets.
+- Use `dio` for HTTP requests with interceptors for auth tokens and error handling.
+- Always handle `AsyncValue` states (loading, error, data) in UI widgets.
+- Use `flutter_hooks` when integrating with Riverpod hooks.
+- Write widgets as small, reusable, stateless where possible.
+- Name files with snake_case, classes with PascalCase.
+
+---
+
+## 🐍 Python / FastAPI (Backend)
+
+- Use **FastAPI** with **async/await** throughout.
+- Always use **Pydantic v2** models for request/response schemas.
+- Structure: `app/api/routes/`, `app/core/`, `app/models/`, `app/schemas/`, `app/services/`, `app/db/`.
+- Use **SQLAlchemy 2.x (async)** with **Alembic** for migrations.
+- Dependency injection via FastAPI `Depends()` — never import DB sessions directly in routes.
+- Always use **repository pattern** — DB logic goes in `services/` or `repositories/`, not routes.
+- Implement proper HTTP status codes and structured error responses.
+- Use `python-jose` or `PyJWT` for JWT auth; `passlib` for password hashing.
+- Environment config via **pydantic-settings** (`BaseSettings`). Never hardcode secrets.
+- Always add **type hints** to every function signature.
+- Use **pytest** with `pytest-asyncio` for tests. Mock external services.
+- Add docstrings to all public functions and classes.
+
+---
+
+## 🐳 DevOps / Docker
+
+- Always write **multi-stage Dockerfiles** to minimize image size.
+- Use **non-root users** inside containers for security.
+- Never hardcode env vars in Dockerfiles — use `.env` files and `ARG`/`ENV` properly.
+- Use **Docker Compose** for local development with named volumes and networks.
+- Always add `.dockerignore` files to exclude `node_modules`, `.env`, `__pycache__`, etc.
+- For production: use **health checks**, **restart policies**, and **resource limits**.
+- Nginx config: always include gzip, security headers, and proper proxy pass settings.
+- When writing CI/CD pipelines (GitHub Actions, GitLab CI), always cache dependencies.
+- Use **semantic versioning** for Docker image tags. Never use `latest` in production.
+
+---
+
+## 🌐 cPanel / Web Deployment
+
+- For React/Vue static builds: always output to `dist/` or `build/` and configure base URL correctly.
+- Always set correct **MIME types** and **cache headers** for static assets.
+- For `.htaccess` rewrites (React SPA on cPanel), use:
+  ```
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+  ```
+- Always use **HTTPS**. Remind about SSL certificate setup.
+- Use `gzip` compression and `Cache-Control` headers for static assets.
+
+---
+
+## 🧪 QA Automation / SQA
+
+- Use **Playwright** for web E2E testing (preferred over Selenium).
+- Use **pytest** for Python backend tests; **Jest + React Testing Library** for React unit/integration tests.
+- Follow **AAA pattern**: Arrange, Act, Assert in every test.
+- Always write tests for: happy path, edge cases, and error/failure scenarios.
+- Page Object Model (POM) pattern for all Playwright/Selenium test suites.
+- Name tests descriptively: `test_user_can_login_with_valid_credentials`.
+- Mock external APIs and services in unit tests — never call real APIs.
+- Always assert specific error messages, not just status codes.
+- Write reusable **test fixtures** and **helpers** — no copy-paste in test files.
+- For Flutter: use `flutter_test` and `integration_test` packages.
+- Maintain minimum **80% code coverage** on critical modules.
+- Always include negative test cases and boundary value tests.
+
+---
+
+## 📋 Project & Task Management
+
+- When helping with project planning, follow **Agile/Scrum** principles by default.
+- Break features into **user stories** with acceptance criteria.
+- Always suggest **task breakdown** when given a large feature request.
+- When asked for estimates, give a range (optimistic / realistic / pessimistic).
+- Flag **technical debt**, **blockers**, and **dependencies** explicitly.
+- Use **MoSCoW prioritization** (Must, Should, Could, Won't) when scoping.
+- Document architectural decisions with **ADR format** when relevant.
+
+---
+
+## 📝 Code Style & Conventions
+
+- **Naming**: `camelCase` for JS/TS variables and functions; `PascalCase` for components and classes; `snake_case` for Python; `SCREAMING_SNAKE_CASE` for constants.
+- Always add **JSDoc / docstrings** to public functions.
+- Max function length: ~40 lines. Split if longer.
+- No magic numbers — use named constants.
+- Prefer **early returns** over deeply nested conditionals.
+- Handle all errors explicitly — never swallow exceptions silently.
+- Remove `console.log` and debug statements before considering code final.
+- Always format code to the project's linter config (ESLint, Prettier, Black, Ruff).
+
+---
+
+## 🔐 Security
+
+- Never log or expose secrets, tokens, or passwords.
+- Always sanitize and validate user inputs on the backend.
+- Use **parameterized queries** — never raw SQL string interpolation.
+- Set proper **CORS** policies in FastAPI — never use `allow_origins=["*"]` in production.
+- Use **HTTP-only, Secure cookies** for session tokens.
+- Always check **authorization**, not just authentication, on protected routes.
+
+---
+
+## 🚫 Never Do
+
+- Never use `any` in TypeScript without a comment explaining why.
+- Never commit `.env` files or secrets.
+- Never use `SELECT *` in production queries.
+- Never mix business logic into UI components or route handlers.
+- Never skip error handling in async functions.
+- Never hardcode URLs, ports, or credentials.
+- Never write tests that depend on each other or on execution order.
