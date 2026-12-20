@@ -56,13 +56,31 @@ def run_sql_file(conn, path: Path):
             pass
 
 
-def ensure_sqlalchemy_tables():
-    """Ensure all FastAPI SQLAlchemy model tables (including public.users) exist."""
+def ensure_sqlalchemy_tables(conn):
+    """Ensure all FastAPI SQLAlchemy model tables and BaseModel timestamps exist."""
     try:
         from app.core.database import Base, engine
         import app.models  # noqa: F401 - register all SQLAlchemy models
         Base.metadata.create_all(bind=engine)
-        print("[bootstrap] SQLAlchemy tables verified.")
+        with conn.cursor() as cur:
+            for tbl_name, tbl in Base.metadata.tables.items():
+                if "." in tbl_name:
+                    continue
+                if "created_at" in tbl.c:
+                    try:
+                        cur.execute(
+                            f'ALTER TABLE public."{tbl_name}" ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();'
+                        )
+                    except Exception:
+                        pass
+                if "updated_at" in tbl.c:
+                    try:
+                        cur.execute(
+                            f'ALTER TABLE public."{tbl_name}" ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();'
+                        )
+                    except Exception:
+                        pass
+        print("[bootstrap] SQLAlchemy tables & timestamp columns verified.")
     except Exception as exc:
         print(f"[bootstrap] SQLAlchemy create_all note: {exc}")
 
@@ -99,8 +117,8 @@ def bootstrap():
         else:
             print("[bootstrap] Database already initialized; ensuring tables, tenant & admin...")
 
-        # Ensure all FastAPI SQLAlchemy tables (public.users, etc.) exist
-        ensure_sqlalchemy_tables()
+        # Ensure all FastAPI SQLAlchemy tables (public.users, user_roles.updated_at, etc.) exist
+        ensure_sqlalchemy_tables(conn)
 
         admin_email = os.getenv("ADMIN_EMAIL", "admin@mediflow.com").strip().lower()
         admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
