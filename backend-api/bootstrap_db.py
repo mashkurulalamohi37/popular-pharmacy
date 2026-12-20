@@ -1,10 +1,12 @@
 """
 Idempotent PostgreSQL bootstrapper for Popular Pharmacy FastAPI server deployment.
-Runs SQL migrations on first boot and ensures the default tenant and admin user exist.
+Runs SQL migrations + SQLAlchemy metadata create_all on boot and ensures the
+default tenant, location, and admin user exist in both public.users and auth.users.
 """
 import os
 import re
 import time
+import uuid
 from pathlib import Path
 import bcrypt
 import psycopg2
@@ -54,6 +56,17 @@ def run_sql_file(conn, path: Path):
             pass
 
 
+def ensure_sqlalchemy_tables():
+    """Ensure all FastAPI SQLAlchemy model tables (including public.users) exist."""
+    try:
+        from app.core.database import Base, engine
+        import app.models  # noqa: F401 - register all SQLAlchemy models
+        Base.metadata.create_all(bind=engine)
+        print("[bootstrap] SQLAlchemy tables verified.")
+    except Exception as exc:
+        print(f"[bootstrap] SQLAlchemy create_all note: {exc}")
+
+
 def bootstrap():
     conn = connect_with_retry()
     try:
@@ -84,14 +97,36 @@ def bootstrap():
                     run_sql_file(conn, f)
             print("[bootstrap] SQL migrations finished.")
         else:
-            print("[bootstrap] Database already initialized; ensuring default tenant & admin...")
+            print("[bootstrap] Database already initialized; ensuring tables, tenant & admin...")
 
-        # Ensure default tenant and admin user
+        # Ensure all FastAPI SQLAlchemy tables (public.users, etc.) exist
+        ensure_sqlalchemy_tables()
+
         admin_email = os.getenv("ADMIN_EMAIL", "admin@mediflow.com").strip().lower()
         admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
         pw_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
         with conn.cursor() as cur:
+            # Ensure public.users table & columns expected by FastAPI User model
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS public.users (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    email TEXT UNIQUE NOT NULL,
+                    encrypted_password TEXT NOT NULL,
+                    email_confirmed_at TIMESTAMPTZ,
+                    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_superuser BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+                ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_superuser BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE public.users ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ;
+                ALTER TABLE public.users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+                ALTER TABLE public.users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+            """)
+
+            # Ensure public.tenants table & columns
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS public.tenants (
                     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -100,9 +135,14 @@ def bootstrap():
                     company_code TEXT,
                     plan_code TEXT DEFAULT 'professional',
                     status TEXT NOT NULL DEFAULT 'active',
+                    logo_url TEXT,
+                    theme_primary TEXT DEFAULT '#0d9488',
                     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 );
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS company_code TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS logo_url TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS theme_primary TEXT DEFAULT '#0d9488';
             """)
             cur.execute("SELECT id FROM public.tenants WHERE slug = 'default' LIMIT 1;")
             row = cur.fetchone()
@@ -120,20 +160,37 @@ def bootstrap():
                 """)
                 tenant_id = cur.fetchone()[0]
 
+            # Resolve or create admin UUID and upsert into BOTH auth.users and public.users
+            cur.execute("SELECT id FROM public.users WHERE lower(email) = %s LIMIT 1;", (admin_email,))
+            pu_row = cur.fetchone()
             cur.execute("SELECT id FROM auth.users WHERE lower(email) = %s LIMIT 1;", (admin_email,))
-            urow = cur.fetchone()
-            if urow:
-                user_id = urow[0]
-            else:
-                cur.execute(
-                    """
-                    INSERT INTO auth.users (email, encrypted_password, email_confirmed_at, created_at, updated_at)
-                    VALUES (%s, %s, NOW(), NOW(), NOW())
-                    RETURNING id;
-                    """,
-                    (admin_email, pw_hash),
-                )
-                user_id = cur.fetchone()[0]
+            au_row = cur.fetchone()
+
+            user_id = (pu_row[0] if pu_row else None) or (au_row[0] if au_row else None) or str(uuid.uuid4())
+
+            cur.execute(
+                """
+                INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+                VALUES (%s, %s, %s, NOW(), NOW(), NOW())
+                ON CONFLICT (email) DO UPDATE SET encrypted_password = EXCLUDED.encrypted_password;
+                """,
+                (user_id, admin_email, pw_hash),
+            )
+            cur.execute(
+                """
+                INSERT INTO public.users (id, email, encrypted_password, email_confirmed_at, is_active, is_superuser, created_at, updated_at)
+                VALUES (%s, %s, %s, NOW(), TRUE, TRUE, NOW(), NOW())
+                ON CONFLICT (email) DO UPDATE SET
+                    encrypted_password = EXCLUDED.encrypted_password,
+                    is_active = TRUE,
+                    is_superuser = TRUE;
+                """,
+                (user_id, admin_email, pw_hash),
+            )
+
+            # Re-read canonical public.users id
+            cur.execute("SELECT id FROM public.users WHERE lower(email) = %s LIMIT 1;", (admin_email,))
+            user_id = cur.fetchone()[0]
 
             cur.execute(
                 """
@@ -159,7 +216,7 @@ def bootstrap():
                 CREATE TABLE IF NOT EXISTS public.tenant_members (
                     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                     tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
-                    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                    user_id UUID NOT NULL,
                     member_role TEXT NOT NULL DEFAULT 'owner',
                     status TEXT NOT NULL DEFAULT 'active',
                     is_default BOOLEAN NOT NULL DEFAULT TRUE,
@@ -171,10 +228,21 @@ def bootstrap():
                 """
                 INSERT INTO public.tenant_members (id, tenant_id, user_id, member_role, status, is_default, created_at)
                 VALUES (gen_random_uuid(), %s, %s, 'owner', 'active', TRUE, NOW())
-                ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active', member_role = 'owner';
+                ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active', member_role = 'owner', is_default = TRUE;
                 """,
                 (tenant_id, user_id),
             )
+
+            # Ensure at least one active store location exists
+            cur.execute("SELECT COUNT(*) FROM public.locations WHERE is_active = TRUE;")
+            if cur.fetchone()[0] == 0:
+                cur.execute(
+                    """
+                    INSERT INTO public.locations (id, name, address, phone, is_active, created_at, updated_at)
+                    VALUES (gen_random_uuid(), 'Popular Pharmacy - Main Store', 'Dhanmondi, Dhaka', '01713493000', TRUE, NOW(), NOW());
+                    """
+                )
+
         print(f"[bootstrap] Ready! Default tenant=DEFAULT, admin={admin_email}")
     finally:
         conn.close()
