@@ -107,7 +107,101 @@ export default function PharmacyReportsExplorer() {
   });
 
   const handlePrint = () => {
-    window.print();
+    const companyName = tenant?.name?.trim() || "MediFlow Pharmacy";
+    const reportTitle = activeReport?.name || selectedReportId;
+    const rows = data?.items || [];
+    const summaryEntries = data?.summary ? Object.entries(data.summary) : [];
+    const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+    const logoHtml = tenant?.logo_url
+      ? `<img src="${tenant.logo_url}" alt="${companyName}" style="max-height:48px;max-width:160px;object-fit:contain;margin-bottom:6px;" />`
+      : "";
+    const metaLine = [tenant?.address, tenant?.phone ? `Tel: ${tenant.phone}` : null]
+      .filter(Boolean)
+      .join(" · ");
+
+    const formatHeader = (k: string) =>
+      k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const summaryHtml = summaryEntries.length
+      ? `<div class="summary">${summaryEntries
+          .map(
+            ([k, v]) =>
+              `<div class="summary-card"><div class="label">${formatHeader(k)}</div><div class="val">${String(v ?? "—")}</div></div>`
+          )
+          .join("")}</div>`
+      : "";
+
+    const tableHtml =
+      rows.length > 0
+        ? `<table>
+            <thead><tr>${columns.map((c) => `<th>${formatHeader(c)}</th>`).join("")}</tr></thead>
+            <tbody>${rows
+              .map(
+                (r) =>
+                  `<tr>${columns
+                    .map((c) => `<td>${String(r[c] ?? "—").replace(/</g, "&lt;")}</td>`)
+                    .join("")}</tr>`
+              )
+              .join("")}</tbody>
+          </table>`
+        : `<p style="text-align:center;color:#64748b;padding:24px 0;">No records found for the selected criteria.</p>`;
+
+    const w = window.open("", "_blank");
+    if (!w) {
+      window.print();
+      return;
+    }
+    w.document.write(`<!DOCTYPE html>
+      <html>
+        <head>
+          <title>${reportTitle} — ${companyName}</title>
+          <style>
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body { font-family: 'Inter', -apple-system, Arial, sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
+            .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #3484bf; padding-bottom: 12px; margin-bottom: 16px; }
+            .brand h1 { font-size: 18px; color: #0f172a; margin-bottom: 2px; }
+            .brand p { font-size: 11px; color: #475569; }
+            .meta { text-align: right; font-size: 11px; color: #334155; }
+            .meta .title { font-size: 15px; font-weight: 700; color: #3484bf; margin-bottom: 4px; }
+            .summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+            .summary-card { flex: 1 1 130px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #f8fafc; }
+            .summary-card .label { font-size: 10px; color: #64748b; text-transform: uppercase; }
+            .summary-card .val { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+            th { background: #3484bf; color: #fff; text-align: left; padding: 7px 8px; font-size: 11px; font-weight: 600; border: 1px solid #2b6ea1; }
+            td { padding: 6px 8px; border: 1px solid #e2e8f0; font-size: 11px; }
+            tbody tr:nth-child(even) { background: #f8fafc; }
+            .footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 10px; color: #64748b; }
+            @media print { body { padding: 10mm; } @page { size: A4 landscape; margin: 10mm; } }
+          </style>
+        </head>
+        <body>
+          <div class="report-header">
+            <div class="brand">
+              ${logoHtml}
+              <h1>${companyName}</h1>
+              ${metaLine ? `<p>${metaLine}</p>` : ""}
+            </div>
+            <div class="meta">
+              <div class="title">${reportTitle}</div>
+              <div>Branch: ${activeBranchName}</div>
+              <div>Report Date: ${reportDate}</div>
+              <div>Generated: ${format(new Date(), "dd MMM yyyy, h:mm a")}</div>
+            </div>
+          </div>
+          ${summaryHtml}
+          ${tableHtml}
+          <div class="footer">
+            <span>${companyName} — Multi-Tenant Pharmacy ERP</span>
+            <span>Total Records: ${rows.length}</span>
+          </div>
+        </body>
+      </html>`);
+    w.document.close();
+    w.focus();
+    setTimeout(() => {
+      w.print();
+    }, 250);
   };
 
   const handleExportCSV = () => {

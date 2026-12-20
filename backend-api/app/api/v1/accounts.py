@@ -243,20 +243,22 @@ async def get_accounts_summary(
     from app.models.sale import Sale
     from app.models.account import AccountTransaction, InitialCapital
     from app.services.account_service import get_current_balance
-    from datetime import datetime
+    from datetime import datetime, timedelta
     
-    # Parse dates if provided
+    # Parse dates if provided (end-of-day inclusive for to_date)
     date_from = None
     date_to = None
+    date_to_excl = None
     if from_date:
         try:
-            date_from = datetime.strptime(from_date, "%Y-%m-%d").date()
-        except:
+            date_from = datetime.strptime(from_date, "%Y-%m-%d")
+        except Exception:
             pass
     if to_date:
         try:
-            date_to = datetime.strptime(to_date, "%Y-%m-%d").date()
-        except:
+            date_to = datetime.strptime(to_date, "%Y-%m-%d")
+            date_to_excl = date_to + timedelta(days=1)
+        except Exception:
             pass
     
     # Get current balance
@@ -271,8 +273,8 @@ async def get_accounts_summary(
     )
     if date_from:
         income_query = income_query.filter(AccountTransaction.date >= date_from)
-    if date_to:
-        income_query = income_query.filter(AccountTransaction.date <= date_to)
+    if date_to_excl:
+        income_query = income_query.filter(AccountTransaction.date < date_to_excl)
     total_income = income_query.scalar() or Decimal("0")
     
     # Calculate total expenses (negative transactions)
@@ -281,16 +283,16 @@ async def get_accounts_summary(
     )
     if date_from:
         expense_query = expense_query.filter(AccountTransaction.date >= date_from)
-    if date_to:
-        expense_query = expense_query.filter(AccountTransaction.date <= date_to)
+    if date_to_excl:
+        expense_query = expense_query.filter(AccountTransaction.date < date_to_excl)
     total_expenses = abs(expense_query.scalar() or Decimal("0"))
     
     # Calculate total sales
     sales_query = db.query(func.sum(Sale.net_amount))
     if date_from:
         sales_query = sales_query.filter(Sale.created_at >= date_from)
-    if date_to:
-        sales_query = sales_query.filter(Sale.created_at <= date_to)
+    if date_to_excl:
+        sales_query = sales_query.filter(Sale.created_at < date_to_excl)
     total_sales = sales_query.scalar() or Decimal("0")
     
     # Calculate customer payments
@@ -299,8 +301,8 @@ async def get_accounts_summary(
     )
     if date_from:
         payment_query = payment_query.filter(AccountTransaction.date >= date_from)
-    if date_to:
-        payment_query = payment_query.filter(AccountTransaction.date <= date_to)
+    if date_to_excl:
+        payment_query = payment_query.filter(AccountTransaction.date < date_to_excl)
     total_customer_payments = payment_query.scalar() or Decimal("0")
     
     # Calculate accounts receivable (from sales with amount_due > 0)
@@ -316,16 +318,37 @@ async def get_accounts_summary(
     )
     if date_from:
         purchase_query = purchase_query.filter(AccountTransaction.date >= date_from)
-    if date_to:
-        purchase_query = purchase_query.filter(AccountTransaction.date <= date_to)
+    if date_to_excl:
+        purchase_query = purchase_query.filter(AccountTransaction.date < date_to_excl)
     total_purchases = abs(purchase_query.scalar() or Decimal("0"))
     
+    tx_count_q = db.query(func.count(AccountTransaction.id))
+    if date_from:
+        tx_count_q = tx_count_q.filter(AccountTransaction.date >= date_from)
+    if date_to_excl:
+        tx_count_q = tx_count_q.filter(AccountTransaction.date < date_to_excl)
+    tx_count = int(tx_count_q.scalar() or 0)
+
+    sale_rcpt_q = db.query(func.sum(AccountTransaction.amount)).filter(
+        AccountTransaction.transaction_type.in_(["SALE", "SALE_RECEIPT", "sale", "sale_receipt"])
+    )
+    if date_from:
+        sale_rcpt_q = sale_rcpt_q.filter(AccountTransaction.date >= date_from)
+    if date_to_excl:
+        sale_rcpt_q = sale_rcpt_q.filter(AccountTransaction.date < date_to_excl)
+    sales_receipts = float(sale_rcpt_q.scalar() or 0)
+
+    eff_sales_receipts = sales_receipts if sales_receipts > 0 else float(total_sales)
     return {
         "current_balance": float(current_balance),
         "initial_capital": float(initial_capital),
         "total_income": float(total_income),
         "total_expenses": float(total_expenses),
         "total_sales": float(total_sales),
+        "sales_receipts": eff_sales_receipts,
+        "total_sales_receipts": eff_sales_receipts,
+        "period_cash_from_sales": eff_sales_receipts,
+        "transaction_count": tx_count,
         "total_purchases": float(total_purchases),
         "total_customer_payments": float(total_customer_payments),
         "total_accounts_receivable": float(total_accounts_receivable),
@@ -407,8 +430,8 @@ async def get_profit_loss(
     sales_query = db.query(func.sum(Sale.net_amount))
     if date_from:
         sales_query = sales_query.filter(Sale.created_at >= date_from)
-    if date_to:
-        sales_query = sales_query.filter(Sale.created_at <= date_to)
+    if date_to_excl:
+        sales_query = sales_query.filter(Sale.created_at < date_to_excl)
     revenue = sales_query.scalar() or 0
     
     # Calculate cost of goods sold (simplified)

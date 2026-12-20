@@ -23,10 +23,40 @@ export interface TenantHospitalSettings {
   enablePrescriptions: boolean;
 }
 
+export interface TenantReceiptSettings {
+  headerTitle: string;
+  tagline: string;
+  headerNote: string;
+  footerMessage: string;
+  returnPolicy: string;
+  paperSize: "80mm" | "58mm" | "a4";
+  showLogo: boolean;
+  showAddress: boolean;
+  showPhone: boolean;
+  showDrugLicense: boolean;
+  showVatNumber: boolean;
+  showBatchNumber: boolean;
+}
+
 export const DEFAULT_HOSPITAL_SETTINGS: TenantHospitalSettings = {
   hospitalModeEnabled: false,
   enableOpd: false,
   enablePrescriptions: false,
+};
+
+export const DEFAULT_RECEIPT_SETTINGS: TenantReceiptSettings = {
+  headerTitle: "",
+  tagline: "Your Health, Our Priority",
+  headerNote: "",
+  footerMessage: "Thank you for your purchase! Get well soon!",
+  returnPolicy: "Medicines once sold cannot be returned without original receipt.",
+  paperSize: "80mm",
+  showLogo: true,
+  showAddress: true,
+  showPhone: true,
+  showDrugLicense: true,
+  showVatNumber: true,
+  showBatchNumber: true,
 };
 
 export const DEFAULT_NOTIFICATION_SETTINGS: TenantNotificationSettings = {
@@ -94,6 +124,29 @@ export function parseHospitalSettings(
     hospitalModeEnabled,
     enableOpd: hospitalModeEnabled && h.enableOpd !== false,
     enablePrescriptions: hospitalModeEnabled && h.enablePrescriptions !== false,
+  };
+}
+
+export function parseReceiptSettings(
+  flags: Record<string, unknown> | undefined
+): TenantReceiptSettings {
+  const raw = flags?.receipt;
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_RECEIPT_SETTINGS };
+  const r = raw as Record<string, unknown>;
+  const ps = r.paperSize === "58mm" || r.paperSize === "a4" ? r.paperSize : "80mm";
+  return {
+    headerTitle: r.headerTitle != null ? String(r.headerTitle) : "",
+    tagline: r.tagline != null ? String(r.tagline) : DEFAULT_RECEIPT_SETTINGS.tagline,
+    headerNote: r.headerNote != null ? String(r.headerNote) : "",
+    footerMessage: r.footerMessage != null ? String(r.footerMessage) : DEFAULT_RECEIPT_SETTINGS.footerMessage,
+    returnPolicy: r.returnPolicy != null ? String(r.returnPolicy) : DEFAULT_RECEIPT_SETTINGS.returnPolicy,
+    paperSize: ps,
+    showLogo: r.showLogo !== false,
+    showAddress: r.showAddress !== false,
+    showPhone: r.showPhone !== false,
+    showDrugLicense: r.showDrugLicense !== false,
+    showVatNumber: r.showVatNumber !== false,
+    showBatchNumber: r.showBatchNumber !== false,
   };
 }
 

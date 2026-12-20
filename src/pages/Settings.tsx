@@ -15,20 +15,24 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { Building2, Bell, Shield, Save, Loader2, Hospital } from "lucide-react";
+import { Building2, Bell, Shield, Save, Loader2, Hospital, Receipt } from "lucide-react";
 import { useTenantContext } from "@/contexts/TenantContext";
 import { apiClient } from "@/lib/api-client";
 import { LogoUploadField } from "@/components/settings/LogoUploadField";
+import { resolveTenantLogoSrc } from "@/lib/tenant-logo";
 import {
   DEFAULT_HOSPITAL_SETTINGS,
   DEFAULT_NOTIFICATION_SETTINGS,
+  DEFAULT_RECEIPT_SETTINGS,
   DEFAULT_SECURITY_SETTINGS,
   parseHospitalSettings,
   parseNotificationSettings,
   parsePharmacyExtraSettings,
+  parseReceiptSettings,
   parseSecuritySettings,
   type TenantHospitalSettings,
   type TenantNotificationSettings,
+  type TenantReceiptSettings,
   type TenantSecuritySettings,
 } from "@/lib/tenant-settings";
 
@@ -54,11 +58,15 @@ export default function Settings() {
   const [hospital, setHospital] = useState<TenantHospitalSettings>({
     ...DEFAULT_HOSPITAL_SETTINGS,
   });
+  const [receipt, setReceipt] = useState<TenantReceiptSettings>({
+    ...DEFAULT_RECEIPT_SETTINGS,
+  });
 
   const [savingPharmacy, setSavingPharmacy] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [savingSecurity, setSavingSecurity] = useState(false);
   const [savingHospital, setSavingHospital] = useState(false);
+  const [savingReceipt, setSavingReceipt] = useState(false);
 
   useEffect(() => {
     if (!tenant) return;
@@ -76,6 +84,7 @@ export default function Settings() {
     setNotifications(parseNotificationSettings(tenant.feature_flags));
     setSecurity(parseSecuritySettings(tenant.feature_flags));
     setHospital(parseHospitalSettings(tenant.feature_flags));
+    setReceipt(parseReceiptSettings(tenant.feature_flags));
   }, [tenant]);
 
   const handleSavePharmacy = async () => {
@@ -150,6 +159,19 @@ export default function Settings() {
     }
   };
 
+  const handleSaveReceipt = async () => {
+    setSavingReceipt(true);
+    try {
+      await apiClient.updateCurrentTenant({ receipt });
+      toast.success("Receipt customization saved");
+      await refreshTenant();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSavingReceipt(false);
+    }
+  };
+
   if (tenantLoading && !tenant) {
     return (
       <MainLayout title="Settings" subtitle="Configure pharmacy and system preferences">
@@ -164,10 +186,14 @@ export default function Settings() {
   return (
     <MainLayout title="Settings" subtitle="Configure pharmacy and system preferences">
       <Tabs defaultValue="pharmacy" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
           <TabsTrigger value="pharmacy" className="gap-2">
             <Building2 className="h-4 w-4" />
             <span className="hidden sm:inline">Pharmacy</span>
+          </TabsTrigger>
+          <TabsTrigger value="receipt" className="gap-2">
+            <Receipt className="h-4 w-4" />
+            <span className="hidden sm:inline">Receipt</span>
           </TabsTrigger>
           <TabsTrigger value="hospital" className="gap-2">
             <Hospital className="h-4 w-4" />
@@ -454,6 +480,204 @@ export default function Settings() {
               </Button>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="receipt">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Receipt &amp; Invoice Customization</CardTitle>
+                <CardDescription>
+                  Customize how your company name, logo, contact info, paper size, and footer appear on POS receipts and printed invoices.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Receipt Header Title (optional)</Label>
+                    <Input
+                      value={receipt.headerTitle}
+                      onChange={(e) => setReceipt((r) => ({ ...r, headerTitle: e.target.value }))}
+                      placeholder={pharmacyName || "Uses Company Name by default"}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Paper Size</Label>
+                    <Select
+                      value={receipt.paperSize}
+                      onValueChange={(v) =>
+                        setReceipt((r) => ({ ...r, paperSize: v as "80mm" | "58mm" | "a4" }))
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="80mm">80mm Thermal Roll (Standard)</SelectItem>
+                        <SelectItem value="58mm">58mm Compact Thermal</SelectItem>
+                        <SelectItem value="a4">A4 Full Invoice</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Tagline / Subtitle</Label>
+                    <Input
+                      value={receipt.tagline}
+                      onChange={(e) => setReceipt((r) => ({ ...r, tagline: e.target.value }))}
+                      placeholder="Your Health, Our Priority"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Header Note (optional)</Label>
+                    <Input
+                      value={receipt.headerNote}
+                      onChange={(e) => setReceipt((r) => ({ ...r, headerNote: e.target.value }))}
+                      placeholder="e.g. Open 24/7 • Genuine Medicines"
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex items-center justify-between rounded-md border p-3">
+                    <Label className="cursor-pointer">Show Company Logo</Label>
+                    <Switch
+                      checked={receipt.showLogo}
+                      onCheckedChange={(v) => setReceipt((r) => ({ ...r, showLogo: v }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border p-3">
+                    <Label className="cursor-pointer">Show Address</Label>
+                    <Switch
+                      checked={receipt.showAddress}
+                      onCheckedChange={(v) => setReceipt((r) => ({ ...r, showAddress: v }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border p-3">
+                    <Label className="cursor-pointer">Show Phone Number</Label>
+                    <Switch
+                      checked={receipt.showPhone}
+                      onCheckedChange={(v) => setReceipt((r) => ({ ...r, showPhone: v }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border p-3">
+                    <Label className="cursor-pointer">Show Drug License</Label>
+                    <Switch
+                      checked={receipt.showDrugLicense}
+                      onCheckedChange={(v) => setReceipt((r) => ({ ...r, showDrugLicense: v }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border p-3">
+                    <Label className="cursor-pointer">Show VAT / BIN</Label>
+                    <Switch
+                      checked={receipt.showVatNumber}
+                      onCheckedChange={(v) => setReceipt((r) => ({ ...r, showVatNumber: v }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border p-3">
+                    <Label className="cursor-pointer">Show Batch Numbers</Label>
+                    <Switch
+                      checked={receipt.showBatchNumber}
+                      onCheckedChange={(v) => setReceipt((r) => ({ ...r, showBatchNumber: v }))}
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Footer Thank-You Message</Label>
+                    <Input
+                      value={receipt.footerMessage}
+                      onChange={(e) => setReceipt((r) => ({ ...r, footerMessage: e.target.value }))}
+                      placeholder="Thank you for your purchase! Get well soon!"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Return Policy / Terms Line</Label>
+                    <Input
+                      value={receipt.returnPolicy}
+                      onChange={(e) => setReceipt((r) => ({ ...r, returnPolicy: e.target.value }))}
+                      placeholder="Medicines once sold cannot be returned without original receipt."
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  onClick={() => void handleSaveReceipt()}
+                  disabled={savingReceipt}
+                  className="gap-2"
+                >
+                  {savingReceipt ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save Receipt Customization
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Live Receipt Preview</CardTitle>
+                <CardDescription>Paper: {receipt.paperSize.toUpperCase()}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="bg-white text-black border rounded-lg p-4 font-mono text-[11px] shadow-xs space-y-2">
+                  <div className="text-center border-b border-dashed border-gray-400 pb-2 space-y-0.5">
+                    {receipt.showLogo && resolveTenantLogoSrc(logoUrl) && (
+                      <img
+                        src={resolveTenantLogoSrc(logoUrl)!}
+                        alt="Logo"
+                        className="h-10 w-auto mx-auto mb-1 object-contain"
+                      />
+                    )}
+                    <p className="text-sm font-bold uppercase">
+                      {receipt.headerTitle.trim() || pharmacyName || "MediFlow Pharmacy"}
+                    </p>
+                    {receipt.tagline && <p className="text-[10px] text-gray-600">{receipt.tagline}</p>}
+                    {receipt.headerNote && <p className="text-[10px] text-gray-700">{receipt.headerNote}</p>}
+                    {receipt.showAddress && pharmacyAddress && (
+                      <p className="text-[10px] text-gray-600">{pharmacyAddress}</p>
+                    )}
+                    {receipt.showPhone && pharmacyPhone && (
+                      <p className="text-[10px] text-gray-600">Tel: {pharmacyPhone}</p>
+                    )}
+                    {receipt.showDrugLicense && drugLicense && (
+                      <p className="text-[10px] text-gray-600">Drug Lic: {drugLicense}</p>
+                    )}
+                    {receipt.showVatNumber && vatNumber && (
+                      <p className="text-[10px] text-gray-600">VAT/BIN: {vatNumber}</p>
+                    )}
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span>Invoice: INV-0001</span>
+                    <span>Cash</span>
+                  </div>
+                  <div className="border-t border-b border-dashed border-gray-400 py-1.5 space-y-1">
+                    <div>
+                      <p className="font-bold">1stCef 500mg Capsule</p>
+                      <div className="flex justify-between text-[10px]">
+                        <span>2 x ৳12.00 {receipt.showBatchNumber ? "(B-101)" : ""}</span>
+                        <span>৳24.00</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-between font-bold text-xs">
+                    <span>NET TOTAL:</span>
+                    <span>৳24.00</span>
+                  </div>
+                  <div className="text-center border-t border-dashed border-gray-400 pt-2 text-[10px] text-gray-600 space-y-0.5">
+                    {receipt.footerMessage && <p>{receipt.footerMessage}</p>}
+                    {receipt.returnPolicy && <p className="text-[9px]">{receipt.returnPolicy}</p>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="hospital">

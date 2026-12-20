@@ -177,7 +177,7 @@ def bootstrap():
                     """
                     UPDATE public.tenants
                     SET company_code = COALESCE(company_code, 'DEFAULT'),
-                        name = CASE WHEN lower(name) LIKE '%popular%' THEN 'MediFlow Pharmacy' ELSE name END,
+                        name = CASE WHEN lower(name) LIKE '%%popular%%' THEN 'MediFlow Pharmacy' ELSE name END,
                         status = 'active'
                     WHERE id = %s;
                     """,

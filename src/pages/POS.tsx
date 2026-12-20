@@ -760,8 +760,8 @@ export default function POS() {
   };
 
   // Last Invoice Show & Print handlers
-  const handleShowLastInvoice = async (invoiceNum?: string) => {
-    const inv = (invoiceNum || lastInvoiceNo).trim();
+  const handleShowLastInvoice = async (invoiceNum?: string | unknown) => {
+    const inv = (typeof invoiceNum === "string" && invoiceNum.trim() ? invoiceNum : lastInvoiceNo).trim();
     if (!inv) {
       toast.error("Please enter an invoice number to preview");
       return;
@@ -1551,12 +1551,8 @@ export default function POS() {
     }
 
     const resolvedCustomerPhone = customerPhone || selectedCustomer?.phone || "";
-    if (!resolvedCustomerPhone.trim()) {
-      toast.error("Please enter customer mobile number. Sale cannot be completed without customer information.");
-      return;
-    }
-
-    const resolvedCustomerName = customerName || selectedCustomer?.name || "";
+    const resolvedCustomerName =
+      customerName || selectedCustomer?.name || (resolvedCustomerPhone ? "Customer" : "Walk-in Customer");
 
     const advanceApplied = Math.max(
       0,
@@ -1702,10 +1698,7 @@ export default function POS() {
       return;
     }
     const resolvedCustomerPhone = customerPhone || selectedCustomer?.phone || "";
-    if (!resolvedCustomerPhone.trim()) {
-      toast.error("Please enter customer mobile number before checkout");
-      return;
-    }
+    void resolvedCustomerPhone;
     if (cart.length === 0) {
       toast.error("Cart is empty");
       return;
@@ -2134,7 +2127,7 @@ export default function POS() {
             onViewInvoice={handleShowLastInvoice}
             onPrintInvoice={handlePrintLastInvoice}
             isSaving={isSaving}
-            canSave={cart.length > 0 && !isSaving && (Boolean(customerPhone.trim()) || Boolean(selectedCustomer))}
+            canSave={cart.length > 0 && !isSaving}
           />
         </div>
       </div>

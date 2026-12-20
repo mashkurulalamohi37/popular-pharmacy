@@ -15,6 +15,7 @@ from app.schemas.customer import CustomerCreate, CustomerUpdate, CustomerRespons
 
 router = APIRouter()
 
+@router.get("", response_model=List[CustomerResponse])
 @router.get("/", response_model=List[CustomerResponse])
 async def get_customers(
     search: Optional[str] = Query(None, description="Search by name or phone"),
@@ -40,6 +41,7 @@ async def get_customers(
     customers = query.order_by(Customer.name).all()
     return customers
 
+@router.post("", response_model=CustomerResponse)
 @router.post("/", response_model=CustomerResponse)
 async def create_customer(
     customer_data: CustomerCreate,

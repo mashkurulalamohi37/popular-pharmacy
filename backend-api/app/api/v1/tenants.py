@@ -64,7 +64,7 @@ async def update_current_tenant(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active tenant not found")
 
     existing_flags = dict((ctx.get("tenant") or {}).get("feature_flags") or {})
-    for flag_key in ("pharmacy", "notifications", "security", "hospital"):
+    for flag_key in ("pharmacy", "notifications", "security", "hospital", "receipt"):
         if flag_key in payload and isinstance(payload[flag_key], dict):
             merged = dict(existing_flags.get(flag_key) or {})
             merged.update(payload[flag_key])
@@ -121,7 +121,7 @@ async def list_tenant_roles(
             ).fetchall()
             menu_keys = [m[0] for m in mk_rows]
         except Exception:
-            pass
+            db.rollback()
         result.append({
             "id": str(r["id"]),
             "tenant_id": str(r["tenant_id"]),

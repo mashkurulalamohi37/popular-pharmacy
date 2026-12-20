@@ -432,7 +432,7 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
           </div>
           <div>
             <span className="text-slate-500 block text-[11px]">Address / Location</span>
-            <span className="font-semibold text-slate-800">{selectedCustomer?.address || (selectedStoreName ? `${selectedStoreName} / Walk-in` : "Walk-in Customer")}</span>
+            <span className="font-semibold text-slate-800">{selectedCustomer?.address || "Walk-in Customer"}</span>
           </div>
           <div>
             <span className="text-slate-500 block text-[11px]">Financial Status</span>

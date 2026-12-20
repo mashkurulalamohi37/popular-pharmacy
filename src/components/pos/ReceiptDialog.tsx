@@ -7,7 +7,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Printer, X, Download } from "lucide-react";
+import { Printer, X } from "lucide-react";
+import { useTenantContext } from "@/contexts/TenantContext";
+import { parsePharmacyExtraSettings, parseReceiptSettings } from "@/lib/tenant-settings";
+import { resolveTenantLogoSrc } from "@/lib/tenant-logo";
 
 interface SaleItem {
   name: string;
@@ -53,8 +56,16 @@ interface ReceiptDialogProps {
 
 export function ReceiptDialog({ isOpen, onClose, receiptData }: ReceiptDialogProps) {
   const receiptRef = useRef<HTMLDivElement>(null);
+  const { tenant } = useTenantContext();
 
   if (!receiptData) return null;
+
+  const receiptCfg = parseReceiptSettings(tenant?.feature_flags);
+  const extraCfg = parsePharmacyExtraSettings(tenant?.feature_flags);
+  const companyTitle = receiptCfg.headerTitle.trim() || tenant?.name?.trim() || "MediFlow Pharmacy";
+  const logoSrc = receiptCfg.showLogo ? resolveTenantLogoSrc(tenant?.logo_url) : null;
+  const maxWidthPx =
+    receiptCfg.paperSize === "58mm" ? "220px" : receiptCfg.paperSize === "a4" ? "700px" : "300px";
 
   const handlePrint = () => {
     const printContent = receiptRef.current;
@@ -75,12 +86,19 @@ export function ReceiptDialog({ isOpen, onClose, receiptData }: ReceiptDialogPro
               box-sizing: border-box;
             }
             body {
-              font-family: 'Courier New', monospace;
-              font-size: 12px;
+              font-family: ${receiptCfg.paperSize === "a4" ? "'Inter', Arial, sans-serif" : "'Courier New', monospace"};
+              font-size: ${receiptCfg.paperSize === "58mm" ? "11px" : receiptCfg.paperSize === "a4" ? "13px" : "12px"};
               line-height: 1.4;
-              padding: 10px;
-              max-width: 300px;
+              padding: ${receiptCfg.paperSize === "a4" ? "24px" : "10px"};
+              max-width: ${maxWidthPx};
               margin: 0 auto;
+            }
+            .receipt-logo {
+              max-height: 48px;
+              max-width: 140px;
+              object-fit: contain;
+              margin: 0 auto 6px;
+              display: block;
             }
             .header {
               text-align: center;
@@ -207,11 +225,34 @@ export function ReceiptDialog({ isOpen, onClose, receiptData }: ReceiptDialogPro
             ref={receiptRef}
             className="bg-white text-black p-6 rounded-lg font-mono text-xs border shadow-sm"
           >
-          {/* Header */}
-          <div className="header text-center border-b border-dashed border-gray-400 pb-3 mb-3">
-            <h1 className="text-base font-bold">PHARMACY</h1>
-            <p className="text-[10px] text-gray-600">Your Health, Our Priority</p>
-            <p className="text-[10px] text-gray-600">Tel: +91 XXXXXXXXXX</p>
+          {/* Header (Multi-Tenant Customized) */}
+          <div className="header text-center border-b border-dashed border-gray-400 pb-3 mb-3 space-y-0.5">
+            {logoSrc && (
+              <img
+                src={logoSrc}
+                alt={companyTitle}
+                className="receipt-logo h-12 w-auto mx-auto mb-1.5 object-contain"
+              />
+            )}
+            <h1 className="text-base font-bold uppercase tracking-wide">{companyTitle}</h1>
+            {receiptCfg.tagline && (
+              <p className="text-[10px] text-gray-600">{receiptCfg.tagline}</p>
+            )}
+            {receiptCfg.headerNote && (
+              <p className="text-[10px] text-gray-700">{receiptCfg.headerNote}</p>
+            )}
+            {receiptCfg.showAddress && tenant?.address && (
+              <p className="text-[10px] text-gray-600">{tenant.address}</p>
+            )}
+            {receiptCfg.showPhone && tenant?.phone && (
+              <p className="text-[10px] text-gray-600">Tel: {tenant.phone}</p>
+            )}
+            {receiptCfg.showDrugLicense && extraCfg.drugLicense && (
+              <p className="text-[10px] text-gray-600">Drug Lic: {extraCfg.drugLicense}</p>
+            )}
+            {receiptCfg.showVatNumber && extraCfg.vatNumber && (
+              <p className="text-[10px] text-gray-600">VAT/BIN: {extraCfg.vatNumber}</p>
+            )}
           </div>
 
           {/* Invoice Info */}
@@ -247,6 +288,7 @@ export function ReceiptDialog({ isOpen, onClose, receiptData }: ReceiptDialogPro
                   <span>
                     {item.quantity} x ৳{Number(item.unitPrice || 0).toFixed(2)}
                     {item.discount > 0 && ` (-${item.discount}%)`}
+                    {receiptCfg.showBatchNumber && item.batchNo && ` [${item.batchNo}]`}
                   </span>
                   <span>৳{Number(item.total || 0).toFixed(2)}</span>
                 </div>
@@ -348,10 +390,10 @@ export function ReceiptDialog({ isOpen, onClose, receiptData }: ReceiptDialogPro
               )}
           </div>
 
-          {/* Footer */}
-          <div className="footer text-center border-t border-dashed border-gray-400 pt-2 text-[10px] text-gray-600">
-            <p>Thank you for your purchase!</p>
-            <p>Get well soon!</p>
+          {/* Footer (Multi-Tenant Customized) */}
+          <div className="footer text-center border-t border-dashed border-gray-400 pt-2 text-[10px] text-gray-600 space-y-0.5">
+            {receiptCfg.footerMessage && <p>{receiptCfg.footerMessage}</p>}
+            {receiptCfg.returnPolicy && <p className="text-[9px]">{receiptCfg.returnPolicy}</p>}
           </div>
         </div>
         </div>

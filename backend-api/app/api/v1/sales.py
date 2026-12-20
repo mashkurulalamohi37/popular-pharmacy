@@ -1,9 +1,9 @@
 """
 Sales Routes
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, text
 from typing import Optional, List
 from decimal import Decimal
 import uuid
@@ -11,6 +11,7 @@ from datetime import datetime
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_active_user
+from app.core.logging import logger
 from app.models.user import User
 from app.models.sale import Sale, SaleItem
 from app.models.location import Location
@@ -161,10 +162,21 @@ async def create_sale(
             )
             db.add(sale_item)
             
-            # Update batch quantity (if batch_id provided)
-            # Note: This would require the edi_batch_operations logic
-            # For now, we'll skip it as it requires the edi_itemstock_dtl table logic
-            # TODO: Implement batch quantity update
+            # Deduct sold quantity from batch stock (works on both batches table and batches view)
+            if item.batch_id and item.quantity and int(item.quantity) > 0:
+                try:
+                    db.execute(
+                        text(
+                            """
+                            UPDATE public.batches
+                            SET quantity = GREATEST(0, COALESCE(quantity, 0) - :qty)
+                            WHERE id = :bid
+                            """
+                        ),
+                        {"qty": int(item.quantity), "bid": str(item.batch_id)},
+                    )
+                except Exception as stock_err:
+                    logger.warning(f"Batch quantity deduction skipped for {item.batch_id}: {stock_err}")
         
         # Create account transaction for sale receipt (if payment received).
         # Do not fail the sale if accounts posting has a configuration issue.
@@ -276,3 +288,47 @@ async def get_sales(
     
     return result
 
+@router.get("/lookup")
+async def lookup_sale_by_invoice(
+    invoice: str = Query(..., description="Invoice number to look up"),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Look up a sale and its items by invoice number"""
+    sale = db.query(Sale).filter(func.lower(Sale.invoice_number) == invoice.strip().lower()).first()
+    if not sale:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Invoice {invoice} not found")
+    items = db.query(SaleItem).filter(SaleItem.sale_id == sale.id).all()
+    return {
+        "id": str(sale.id),
+        "invoice_number": sale.invoice_number,
+        "customer_id": str(sale.customer_id) if sale.customer_id else None,
+        "customer_name": sale.customer_name,
+        "customer_phone": sale.customer_phone,
+        "subtotal": float(sale.subtotal or 0),
+        "discount_amount": float(sale.discount_amount or 0),
+        "tax_amount": float(sale.tax_amount or 0),
+        "grand_total": float(sale.grand_total or 0),
+        "payment_method": sale.payment_method or "cash",
+        "amount_received": float(sale.amount_received or sale.grand_total or 0),
+        "change_amount": float(sale.change_amount or 0),
+        "amount_due": float(sale.amount_due or 0),
+        "payment_status": "partial" if float(sale.amount_due or 0) > 0 else "completed",
+        "created_at": sale.created_at.isoformat() if sale.created_at else None,
+        "items": [
+            {
+                "id": str(it.id),
+                "medicine_id": str(it.medicine_id) if it.medicine_id else None,
+                "batch_id": str(it.batch_id) if it.batch_id else None,
+                "medicine_name": it.medicine_name,
+                "batch_number": it.batch_number,
+                "expiry_date": it.expiry_date.isoformat() if it.expiry_date else None,
+                "quantity": int(it.quantity or 0),
+                "unit_price": float(it.unit_price or 0),
+                "mrp": float(it.unit_price or 0),
+                "discount": float(it.discount_percent or 0),
+                "total": float(it.line_total or 0),
+            }
+            for it in items
+        ],
+    }
