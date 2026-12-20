@@ -1,5 +1,13 @@
 import { useState, useEffect } from "react";
-import { Bell, Building2, ChevronDown, AlertTriangle, PackageX, Clock, ExternalLink, Pill, LogOut } from "lucide-react";
+import { Bell, Building2, ChevronDown, AlertTriangle, PackageX, Clock, ExternalLink, Pill, LogOut, User, Settings as SettingsIcon, Mail, ShieldCheck } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useTenantContext } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -36,10 +44,11 @@ interface Location {
 
 export function Header({ title, subtitle }: HeaderProps) {
   const navigate = useNavigate();
-  const { role, hasRole, signOut } = useAuthContext();
+  const { user, profile, role, hasRole, signOut } = useAuthContext();
   const isPharmacyAdmin = hasRole(["admin"]);
   const { tenant, tenants, switchTenant } = useTenantContext();
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
   const {
     items: stockItems,
     badgeCount: stockBadgeCount,
@@ -325,16 +334,117 @@ export function Header({ title, subtitle }: HeaderProps) {
           </DropdownMenu>
         )}
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void signOut()}
-          className="gap-2 text-sm font-medium text-foreground hover:text-destructive hover:border-destructive/40"
-          title="Log out"
-        >
-          <LogOut className="h-4 w-4" />
-          <span className="hidden sm:inline">Logout</span>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 pl-2 pr-2.5 h-9 text-sm font-medium"
+              title="Account & Profile"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
+                {(profile?.display_name || user?.email || "A").slice(0, 2).toUpperCase()}
+              </span>
+              <span className="hidden md:inline max-w-[120px] truncate">
+                {profile?.display_name || "Admin"}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <div className="px-2.5 py-2">
+              <p className="text-sm font-semibold text-foreground truncate">
+                {profile?.display_name || "Admin User"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {user?.email || ""}
+              </p>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="cursor-pointer gap-2"
+              onClick={() => setProfileDialogOpen(true)}
+            >
+              <User className="h-4 w-4" />
+              View Profile
+            </DropdownMenuItem>
+            {isPharmacyAdmin && !isCustomer && (
+              <DropdownMenuItem
+                className="cursor-pointer gap-2"
+                onClick={() => navigate("/settings")}
+              >
+                <SettingsIcon className="h-4 w-4" />
+                Settings
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="cursor-pointer gap-2 text-destructive focus:text-destructive"
+              onClick={() => void signOut()}
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <User className="h-5 w-5 text-primary" />
+                My Profile
+              </DialogTitle>
+              <DialogDescription>
+                Account and workspace details for the signed-in user.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-base font-bold">
+                  {(profile?.display_name || user?.email || "A").slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground truncate">
+                    {profile?.display_name || "Admin User"}
+                  </p>
+                  <p className="text-xs text-muted-foreground capitalize">
+                    {role || "admin"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 text-sm">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <Mail className="h-4 w-4" /> Email
+                  </span>
+                  <span className="font-medium text-foreground">{user?.email || "—"}</span>
+                </div>
+                <div className="flex items-center justify-between border-b pb-2">
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <ShieldCheck className="h-4 w-4" /> Role
+                  </span>
+                  <span className="font-medium capitalize text-foreground">{role || "admin"}</span>
+                </div>
+                <div className="flex items-center justify-between border-b pb-2">
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <Building2 className="h-4 w-4" /> Organization
+                  </span>
+                  <span className="font-medium text-foreground">
+                    {tenant?.name || "MediFlow Pharmacy"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Active Branch</span>
+                  <span className="font-medium text-foreground">
+                    {selectedLocation?.name || "Main Pharmacy Store"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </header>
   );

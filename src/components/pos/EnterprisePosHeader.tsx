@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useTenantContext } from "@/contexts/TenantContext";
+import { parseHospitalSettings } from "@/lib/tenant-settings";
 
 export interface EnterprisePosHeaderProps {
   currentUserRole?: string;
@@ -96,6 +98,8 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
   onPrintLastInvoice,
   onOpenQuickCustomerModal,
 }) => {
+  const { tenant } = useTenantContext();
+  const isHospitalMode = parseHospitalSettings(tenant?.feature_flags).hospitalModeEnabled;
   const [patientInfoExpanded, setPatientInfoExpanded] = useState(false);
   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
   const [newDoctorName, setNewDoctorName] = useState("");
@@ -165,52 +169,59 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
 
       {/* 2. Top Controls - Row 1: Patient Type, Search Patient, Store, Quick Buttons */}
       <div className="p-3 pb-2 bg-slate-50/70 border-b border-slate-200/80">
+        {/* Row 1: Customer (or Hospital Patient), Store, Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-          {/* Patient Type */}
-          <div className="md:col-span-2 flex items-center gap-1.5">
-            <Label className="text-xs font-medium text-slate-700 whitespace-nowrap min-w-[72px]">
-              Patient Type
-            </Label>
-            <Select value={patientType} onValueChange={onPatientTypeChange}>
-              <SelectTrigger className="h-8 text-xs bg-white border-slate-300">
-                <SelectValue placeholder="Patient Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="External">External</SelectItem>
-                <SelectItem value="OPD">OPD</SelectItem>
-                <SelectItem value="IPD">IPD</SelectItem>
-                <SelectItem value="Emergency">Emergency</SelectItem>
-                <SelectItem value="Corporate">Corporate</SelectItem>
-                <SelectItem value="Employee">Employee</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Search Patient */}
-          <div className="md:col-span-4 flex items-center gap-1.5">
-            <Label className="text-xs font-medium text-slate-700 whitespace-nowrap min-w-[80px]">
-              Search Patient
-            </Label>
-            <div className="flex items-center w-full gap-1">
-              <Select value={searchType} onValueChange={onSearchTypeChange}>
-                <SelectTrigger className="h-8 w-28 text-xs bg-white border-slate-300 px-2 shrink-0">
-                  <SelectValue />
+          {/* Patient Type — Hospital Mode only */}
+          {isHospitalMode && (
+            <div className="md:col-span-2 flex items-center gap-1.5">
+              <Label className="text-xs font-medium text-slate-700 whitespace-nowrap min-w-[72px]">
+                Patient Type
+              </Label>
+              <Select value={patientType} onValueChange={onPatientTypeChange}>
+                <SelectTrigger className="h-8 text-xs bg-white border-slate-300">
+                  <SelectValue placeholder="Patient Type" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Registration">Registration</SelectItem>
-                  <SelectItem value="Patient ID">Patient ID</SelectItem>
-                  <SelectItem value="Mobile">Mobile No</SelectItem>
-                  <SelectItem value="Name">Name</SelectItem>
+                  <SelectItem value="External">External</SelectItem>
+                  <SelectItem value="OPD">OPD</SelectItem>
+                  <SelectItem value="IPD">IPD</SelectItem>
+                  <SelectItem value="Emergency">Emergency</SelectItem>
+                  <SelectItem value="Corporate">Corporate</SelectItem>
+                  <SelectItem value="Employee">Employee</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+          )}
 
-              <div className="relative flex-1">
+          {/* Customer / Patient Search */}
+          <div className={isHospitalMode ? "md:col-span-4 flex items-center gap-1.5" : "md:col-span-5 flex items-center gap-2"}>
+            <Label className="text-xs font-medium text-slate-700 whitespace-nowrap">
+              {isHospitalMode ? "Search Patient" : "Customer (Optional)"}
+            </Label>
+            <div className="flex items-center w-full gap-1.5">
+              {isHospitalMode && (
+                <Select value={searchType} onValueChange={onSearchTypeChange}>
+                  <SelectTrigger className="h-8 w-28 text-xs bg-white border-slate-300 px-2 shrink-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Registration">Registration</SelectItem>
+                    <SelectItem value="Patient ID">Patient ID</SelectItem>
+                    <SelectItem value="Mobile">Mobile No</SelectItem>
+                    <SelectItem value="Name">Name</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+
+              <div className="relative flex-1 min-w-0">
                 <Input
-                  className="h-8 text-xs bg-white border-slate-300 pr-6"
+                  className="h-8 text-xs bg-white border-slate-300 pr-7"
                   placeholder={
                     selectedCustomer
-                      ? `${selectedCustomer.name} (${selectedCustomer.phone || "No phone"})`
-                      : `Search by ${searchType}...`
+                      ? `${selectedCustomer.name}${selectedCustomer.phone ? ` (${selectedCustomer.phone})` : ""}`
+                      : isHospitalMode
+                        ? `Search by ${searchType}...`
+                        : "Walk-in Customer (or search Mobile / Name)..."
                   }
                   value={patientSearchTerm}
                   onChange={(e) => onPatientSearchTermChange(e.target.value)}
@@ -225,7 +236,7 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
                     type="button"
                     onClick={onClearCustomer}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    title="Clear selected patient"
+                    title="Clear selected customer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -237,19 +248,18 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={onOpenPatientPicker}
-                className="h-8 px-2 text-xs bg-white hover:bg-slate-100 border-slate-300 shrink-0 text-slate-700 flex items-center gap-1"
-                title="Search Patient"
+                className="h-8 px-2.5 text-xs bg-white hover:bg-slate-100 border-slate-300 shrink-0 text-slate-700 flex items-center gap-1"
+                title={isHospitalMode ? "Search Patient" : "Search Customer"}
               >
                 <Search className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden sm:inline">Sear</span>
-                <ChevronDown className="w-3 h-3 text-slate-400" />
+                <span className="hidden sm:inline">Find</span>
               </Button>
             </div>
           </div>
 
           {/* Store / Outlet */}
-          <div className="md:col-span-3 flex items-center gap-1.5">
-            <Label className="text-xs font-medium text-slate-700 whitespace-nowrap min-w-[36px]">
+          <div className={isHospitalMode ? "md:col-span-3 flex items-center gap-1.5" : "md:col-span-4 flex items-center gap-2"}>
+            <Label className="text-xs font-medium text-slate-700 whitespace-nowrap">
               Store
             </Label>
             <Select value={selectedLocationId} onValueChange={onLocationChange}>
@@ -272,80 +282,97 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
             </Select>
           </div>
 
-          {/* Top-Right Action Buttons: User Info, Summary, Details */}
+          {/* Top-Right Action Buttons */}
           <div className="md:col-span-3 flex items-center justify-end gap-1.5">
             <Button
               type="button"
               size="sm"
               onClick={onOpenQuickCustomerModal}
-              className="h-8 px-2.5 text-xs bg-[#00a0be] hover:bg-[#008ba5] text-white font-medium shadow-sm transition-colors"
+              className="h-8 px-2.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-xs transition-colors"
             >
               <User className="w-3.5 h-3.5 mr-1" />
-              User Info
+              {isHospitalMode ? "User Info" : "New Customer"}
             </Button>
             <Button
               type="button"
               size="sm"
+              variant="outline"
               onClick={() => setSummaryDialogOpen(true)}
-              className="h-8 px-2.5 text-xs bg-[#009688] hover:bg-[#00796b] text-white font-medium shadow-sm transition-colors"
+              className="h-8 px-2.5 text-xs border-slate-300 text-slate-700 hover:bg-slate-100 font-medium"
             >
               Summary
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setDetailsDialogOpen(true)}
-              className="h-8 px-2.5 text-xs bg-[#0ba4a2] hover:bg-[#098e8c] text-white font-medium shadow-sm transition-colors"
-            >
-              Details
-            </Button>
-          </div>
-        </div>
-
-        {/* Row 2: Ref. Doctor, Today Sales & Collection KPI, Last Invoice & Reprint */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center mt-2.5 pt-2 border-t border-slate-200/60">
-          {/* Ref. Doctor */}
-          <div className="md:col-span-4 flex items-center gap-1.5">
-            <Label className="text-xs font-medium text-slate-700 whitespace-nowrap min-w-[72px]">
-              Ref. Doctor <span className="text-red-500">*</span>
-            </Label>
-            <div className="flex items-center w-full gap-1">
-              <Input
-                className="h-8 text-xs bg-white border-slate-300"
-                placeholder="Doctor Name (e.g. Others)"
-                value={doctorName}
-                onChange={(e) => onDoctorNameChange(e.target.value)}
-              />
+            {isHospitalMode && (
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setAddDoctorOpen(true)}
-                className="h-8 w-8 p-0 bg-[#3484bf] hover:bg-[#276e9f] text-white shrink-0"
-                title="Add New Doctor"
+                variant="outline"
+                onClick={() => setDetailsDialogOpen(true)}
+                className="h-8 px-2.5 text-xs border-slate-300 text-slate-700 hover:bg-slate-100 font-medium"
               >
-                <Plus className="w-4 h-4" />
+                Details
               </Button>
-            </div>
+            )}
           </div>
+        </div>
 
-          {/* Today Sales & Collection Counters (Red text as in video) */}
-          <div className="md:col-span-4 flex items-center justify-center gap-4 text-xs font-bold text-red-600 bg-red-50/60 py-1.5 px-3 rounded border border-red-100">
+        {/* Row 2: Ref. Doctor (Hospital Mode only), Today Sales & Collection KPI, Last Invoice & Reprint */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center mt-2.5 pt-2 border-t border-slate-200/60">
+          {/* Ref. Doctor — Hospital Mode only */}
+          {isHospitalMode && (
+            <div className="md:col-span-4 flex items-center gap-1.5">
+              <Label className="text-xs font-medium text-slate-700 whitespace-nowrap min-w-[72px]">
+                Ref. Doctor
+              </Label>
+              <div className="flex items-center w-full gap-1">
+                <Input
+                  className="h-8 text-xs bg-white border-slate-300"
+                  placeholder="Doctor Name (optional)"
+                  value={doctorName}
+                  onChange={(e) => onDoctorNameChange(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setAddDoctorOpen(true)}
+                  className="h-8 w-8 p-0 bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
+                  title="Add New Doctor"
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Today Sales & Collection Counters */}
+          <div className={`${isHospitalMode ? "md:col-span-4" : "md:col-span-6"} flex items-center justify-center md:justify-start gap-4 text-xs font-semibold text-primary bg-secondary/60 py-1.5 px-3 rounded border border-border`}>
             <span>
               Today Sales: ৳{Number(todaySalesTotal || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
             </span>
             <span className="text-slate-300">|</span>
             <span>
-              Coll.: ৳{Number(todayCollectionsTotal || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+              Collected: ৳{Number(todayCollectionsTotal || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
             </span>
+            {!isHospitalMode && selectedCustomer && (
+              <>
+                <span className="text-slate-300">|</span>
+                <span className="text-slate-700 truncate">
+                  Customer: <strong>{selectedCustomer.name}</strong>
+                  {customerOutstandingDue != null && customerOutstandingDue > 0 && (
+                    <span className="ml-1 text-destructive">(Due: ৳{customerOutstandingDue.toFixed(2)})</span>
+                  )}
+                </span>
+              </>
+            )}
           </div>
 
           {/* Last Invoice Lookup & Quick Print */}
-          <div className="md:col-span-4 flex items-center justify-end gap-1.5">
+          <div className={`${isHospitalMode ? "md:col-span-4" : "md:col-span-6"} flex items-center justify-end gap-1.5`}>
             <Label className="text-xs font-medium text-slate-700 whitespace-nowrap">
-              Last Invoice No
+              Last Invoice
             </Label>
             <Input
-              className="h-8 w-32 text-xs bg-white border-slate-300 font-mono"
+              className="h-8 w-36 text-xs bg-white border-slate-300 font-mono"
               placeholder="INV-..."
               value={lastInvoiceNo}
               onChange={(e) => onLastInvoiceNoChange(e.target.value)}
@@ -355,7 +382,7 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
               size="sm"
               onClick={onShowLastInvoice}
               disabled={!lastInvoiceNo.trim()}
-              className="h-8 px-2 text-xs bg-[#3484bf] hover:bg-[#276e9f] text-white"
+              className="h-8 px-2.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
               title="Show Last Invoice"
             >
               <Eye className="w-3.5 h-3.5 mr-1" />
@@ -364,9 +391,10 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
             <Button
               type="button"
               size="sm"
+              variant="outline"
               onClick={onPrintLastInvoice}
               disabled={!lastInvoiceNo.trim()}
-              className="h-8 px-2 text-xs bg-[#0ba4a2] hover:bg-[#098e8c] text-white"
+              className="h-8 px-2.5 text-xs border-primary/40 text-primary hover:bg-secondary/60"
               title="Print Last Invoice"
             >
               <Printer className="w-3.5 h-3.5 mr-1" />
@@ -376,7 +404,9 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
         </div>
       </div>
 
-      {/* 3. Collapsible Patient Info Banner (Matching the video's #e6f4fc strip with circular blue chevron) */}
+      {/* 3. Collapsible Patient Info Banner — Hospital Mode only */}
+      {isHospitalMode && (
+      <>
       <div className="bg-[#daf5fc] border-t border-b border-[#bce3f7] px-3 py-1.5 flex items-center justify-between text-xs text-[#1e3a5f] select-none">
         <div className="flex items-center gap-3">
           <span className="font-semibold text-slate-800 flex items-center gap-1.5">
@@ -446,6 +476,8 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
 
       {/* Quick Add Doctor Modal */}

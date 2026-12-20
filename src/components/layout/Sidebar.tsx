@@ -472,22 +472,6 @@ export function Sidebar() {
           </div>
         )}
       </nav>
-
-      {/* Footer: Clean Logout Action (no profile avatar) */}
-      <div className="shrink-0 border-t border-slate-200/80 bg-white p-2.5">
-        <button
-          type="button"
-          onClick={signOut}
-          title="Logout"
-          className={cn(
-            "w-full flex items-center rounded-md border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5 transition-colors",
-            isCollapsed ? "justify-center px-2" : "justify-center gap-2"
-          )}
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {!isCollapsed && <span>Logout</span>}
-        </button>
-      </div>
     </aside>
   );
 }
