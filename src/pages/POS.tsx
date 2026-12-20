@@ -76,16 +76,16 @@ import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
-/** Softer POS form modals — quick customer & service line (rounded, layered shadow, primary-tint header). */
+/** Crisp solid POS form modals — quick customer & service line. */
 const POS_FORM_MODAL_CLASS = {
   content:
-    "sm:max-w-md p-0 gap-0 rounded-[1.25rem] border-border/35 bg-card/96 backdrop-blur-md shadow-[0_20px_48px_-14px_rgba(15,23,42,0.16),0_8px_18px_-8px_rgba(15,23,42,0.09)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.55)]",
+    "sm:max-w-md p-0 gap-0 overflow-hidden rounded-2xl border border-border bg-white dark:bg-card shadow-2xl",
   header:
-    "space-y-0 border-0 bg-gradient-to-br from-primary/[0.14] via-card to-card px-6 pt-5 pb-4 dark:from-primary/18 dark:via-card dark:to-card",
+    "space-y-0 border-b border-border/70 bg-secondary/40 px-6 pt-5 pb-4 dark:bg-muted/40",
   title: "text-lg font-semibold tracking-tight text-foreground",
-  body: "space-y-3.5 px-6 py-1 pb-5 [&_input]:rounded-xl [&_input]:h-10 [&_input]:border-border/45 [&_input]:shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:[&_input]:shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)] [&_input]:transition-[border-color,box-shadow] [&_input]:focus-visible:border-primary/45 [&_input]:focus-visible:ring-2 [&_input]:focus-visible:ring-primary/20",
+  body: "space-y-4 bg-white dark:bg-card px-6 py-5 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-slate-700 [&_input]:rounded-lg [&_input]:h-10 [&_input]:bg-white [&_input]:border-slate-300 [&_input]:focus-visible:border-primary [&_input]:focus-visible:ring-2 [&_input]:focus-visible:ring-primary/20",
   footer:
-    "gap-2 border-t border-border/30 bg-gradient-to-b from-muted/30 to-muted/10 px-6 py-4 sm:justify-end sm:gap-3",
+    "gap-2 border-t border-border/70 bg-slate-50 dark:bg-muted/30 px-6 py-3.5 sm:justify-end sm:gap-2.5",
 } as const;
 
 // TypeScript declarations for Speech Recognition API
