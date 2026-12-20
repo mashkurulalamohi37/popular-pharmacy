@@ -131,7 +131,7 @@ export default function PharmacyReportsExplorer() {
   return (
     <MainLayout
       title="Pharmacy Reports"
-      subtitle={`${tenant?.name || "Popular Diagnostic Centre Ltd"} (${activeBranchName}) Clinical & Inventory Reports Explorer`}
+      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Pharmacy & Inventory Reports`}
     >
       <div className="flex flex-col lg:flex-row gap-3 pb-8">
         {/* Left Pane: Searchable Reports Menu */}

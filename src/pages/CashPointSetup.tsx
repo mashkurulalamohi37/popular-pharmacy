@@ -129,7 +129,7 @@ export default function CashPointSetup() {
   return (
     <MainLayout
       title="Cash Point Setup"
-      subtitle={`${tenant?.name || "Popular Diagnostic Centre Ltd"} (${activeBranchName}) Pharmacy Terminal Setup`}
+      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Cash Point Setup`}
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}

@@ -52,6 +52,7 @@ export interface RegistryNavItem {
   requiredRoles?: AppRole[];
   platformOperatorOnly?: boolean;
   motherAccountOnly?: boolean;
+  hospitalFeature?: "opd" | "prescriptions";
   children?: RegistryNavItem[];
 }
 
@@ -89,10 +90,10 @@ export const mainNavigation: RegistryNavItem[] = [
     icon: LayoutDashboard,
     children: [
       { name: "Pharmacy Dashboard", href: "/", icon: LayoutDashboard },
-      { name: "Prescription Dashboard", href: "/prescriptions", icon: FileText, requiredRoles: ["pharmacist", "admin"] },
+      { name: "Prescription Dashboard", href: "/prescriptions", icon: FileText, requiredRoles: ["pharmacist", "admin"], hospitalFeature: "prescriptions" },
     ],
   },
-  { name: "OPD", href: "/patients", icon: Users, requiredRoles: ["pharmacist", "admin"] },
+  { name: "OPD", href: "/patients", icon: Users, requiredRoles: ["pharmacist", "admin"], hospitalFeature: "opd" },
   {
     name: "Pharmacy",
     icon: ShoppingCart,

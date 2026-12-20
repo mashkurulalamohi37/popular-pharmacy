@@ -138,10 +138,10 @@ export default function Index() {
       return data.supplier_wise_sales_top10;
     }
     return [
-      { supplier: "Popular Pharmaceuticals Ltd.", spend: 53388.88, color: "#79b5f2", percentage: 22.8 },
+      { supplier: "Square Pharmaceuticals Ltd.", spend: 53388.88, color: "#79b5f2", percentage: 22.8 },
       { supplier: "Square Pharmaceuticals Plc.", spend: 38016.76, color: "#333a42", percentage: 16.2 },
       { supplier: "Incepta Pharmaceuticals Ltd.", spend: 35467.69, color: "#8be38a", percentage: 15.1 },
-      { supplier: "Popular Pharmaceuticals Plc.", spend: 27711.70, color: "#fca662", percentage: 11.8 },
+      { supplier: "Incepta Pharmaceuticals Ltd.", spend: 27711.70, color: "#fca662", percentage: 11.8 },
       { supplier: "Beximco Pharmaceuticals Ltd.", spend: 18353.64, color: "#6b72e1", percentage: 7.8 },
       { supplier: "Opsonin Pharma Limited", spend: 14578.55, color: "#e8568c", percentage: 6.2 },
       { supplier: "Renata Limited", spend: 14456.45, color: "#d8e25d", percentage: 6.2 },
@@ -179,7 +179,7 @@ export default function Index() {
       { store: "PMC-1 Shyamoli (Unit 2)", percentage: 17.9, amount: 108300 },
       { store: "PMC Kushtia", percentage: 10.5, amount: 63500 },
       { store: "PMC Khulna-1", percentage: 10.0, amount: 60500 },
-      { store: "Popular Medicine Corner-1", percentage: 8.5, amount: 51400 },
+      { store: "Main Pharmacy Store", percentage: 8.5, amount: 51400 },
       { store: "PMC Barishal Main", percentage: 14.6, amount: 88300 },
       { store: "PMC Bogura Unit", percentage: 10.0, amount: 60500 },
     ];
@@ -347,7 +347,7 @@ export default function Index() {
   return (
     <MainLayout
       title="Pharmacy Dashboard"
-      subtitle={`${tenant?.name || "Popular Diagnostic Centre Ltd"} (${activeBranchName}) eGHealth Pharmacy ERP`}
+      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Pharmacy Management`}
     >
       <div className="space-y-3 pb-8">
         {/* Top Header Pill Switcher: Prescription vs Pharmacy */}
@@ -649,7 +649,7 @@ export default function Index() {
               </h2>
             </div>
             <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-              eGHealth BI Engine
+              Pharmacy Analytics
             </span>
           </div>
 
@@ -1560,15 +1560,15 @@ export default function Index() {
           </div>
         </div>
 
-        {/* eGHealth Hospital ERP Footer Accent Strip */}
-        <div className="pt-4 border-t-2 border-[#6bab3d] flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 font-medium">
+        {/* Pharmacy ERP Footer Accent Strip */}
+        <div className="pt-4 border-t-2 border-primary flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 font-medium">
           <div>
-            © 2026, eGeneration PLC. / {tenant?.name || "Popular Diagnostic Centre Ltd"} ({activeBranchName})
+            © 2026 {tenant?.name || "MediFlow Pharmacy"} ({activeBranchName})
           </div>
           <div className="flex items-center gap-2 mt-1 sm:mt-0 font-semibold text-slate-700">
-            <span>Hospital Pharmacy ERP</span>
+            <span>Multi-Tenant Pharmacy ERP</span>
             <span>•</span>
-            <span className="text-[#3484bf]">v2.6.4</span>
+            <span className="text-primary">v2.6.4</span>
           </div>
         </div>
       </div>

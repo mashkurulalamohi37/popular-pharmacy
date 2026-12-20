@@ -15,16 +15,19 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { Building2, Bell, Shield, Save, Loader2 } from "lucide-react";
+import { Building2, Bell, Shield, Save, Loader2, Hospital } from "lucide-react";
 import { useTenantContext } from "@/contexts/TenantContext";
 import { apiClient } from "@/lib/api-client";
 import { LogoUploadField } from "@/components/settings/LogoUploadField";
 import {
+  DEFAULT_HOSPITAL_SETTINGS,
   DEFAULT_NOTIFICATION_SETTINGS,
   DEFAULT_SECURITY_SETTINGS,
+  parseHospitalSettings,
   parseNotificationSettings,
   parsePharmacyExtraSettings,
   parseSecuritySettings,
+  type TenantHospitalSettings,
   type TenantNotificationSettings,
   type TenantSecuritySettings,
 } from "@/lib/tenant-settings";
@@ -48,10 +51,14 @@ export default function Settings() {
   const [security, setSecurity] = useState<TenantSecuritySettings>({
     ...DEFAULT_SECURITY_SETTINGS,
   });
+  const [hospital, setHospital] = useState<TenantHospitalSettings>({
+    ...DEFAULT_HOSPITAL_SETTINGS,
+  });
 
   const [savingPharmacy, setSavingPharmacy] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [savingSecurity, setSavingSecurity] = useState(false);
+  const [savingHospital, setSavingHospital] = useState(false);
 
   useEffect(() => {
     if (!tenant) return;
@@ -68,6 +75,7 @@ export default function Settings() {
     setDrugLicense(extra.drugLicense ?? "");
     setNotifications(parseNotificationSettings(tenant.feature_flags));
     setSecurity(parseSecuritySettings(tenant.feature_flags));
+    setHospital(parseHospitalSettings(tenant.feature_flags));
   }, [tenant]);
 
   const handleSavePharmacy = async () => {
@@ -125,6 +133,23 @@ export default function Settings() {
     }
   };
 
+  const handleSaveHospital = async () => {
+    setSavingHospital(true);
+    try {
+      await apiClient.updateCurrentTenant({ hospital });
+      toast.success(
+        hospital.hospitalModeEnabled
+          ? "Hospital & OPD integration enabled"
+          : "Standalone pharmacy mode saved (Hospital/OPD hidden)"
+      );
+      await refreshTenant();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSavingHospital(false);
+    }
+  };
+
   if (tenantLoading && !tenant) {
     return (
       <MainLayout title="Settings" subtitle="Configure pharmacy and system preferences">
@@ -139,10 +164,14 @@ export default function Settings() {
   return (
     <MainLayout title="Settings" subtitle="Configure pharmacy and system preferences">
       <Tabs defaultValue="pharmacy" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-flex">
           <TabsTrigger value="pharmacy" className="gap-2">
             <Building2 className="h-4 w-4" />
             <span className="hidden sm:inline">Pharmacy</span>
+          </TabsTrigger>
+          <TabsTrigger value="hospital" className="gap-2">
+            <Hospital className="h-4 w-4" />
+            <span className="hidden sm:inline">Hospital &amp; OPD</span>
           </TabsTrigger>
           <TabsTrigger value="notifications" className="gap-2">
             <Bell className="h-4 w-4" />
@@ -422,6 +451,84 @@ export default function Settings() {
                   <Save className="h-4 w-4" />
                 )}
                 Save Changes
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="hospital">
+          <Card>
+            <CardHeader>
+              <CardTitle>Hospital &amp; OPD Integration</CardTitle>
+              <CardDescription>
+                By default this workspace runs as a standalone pharmacy. Enable hospital integration only if your pharmacy is connected to a hospital or clinic.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label>Enable Hospital Connection</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Unlock hospital-connected features (OPD patients and clinical prescription workflows) for this organization
+                  </p>
+                </div>
+                <Switch
+                  checked={hospital.hospitalModeEnabled}
+                  onCheckedChange={(v) =>
+                    setHospital((h) => ({
+                      hospitalModeEnabled: v,
+                      enableOpd: v ? (h.enableOpd || true) : false,
+                      enablePrescriptions: v ? (h.enablePrescriptions || true) : false,
+                    }))
+                  }
+                />
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className={!hospital.hospitalModeEnabled ? "text-muted-foreground" : undefined}>
+                    OPD Patient Module
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    Show the OPD patient registry menu in the sidebar
+                  </p>
+                </div>
+                <Switch
+                  disabled={!hospital.hospitalModeEnabled}
+                  checked={hospital.hospitalModeEnabled && hospital.enableOpd}
+                  onCheckedChange={(v) => setHospital((h) => ({ ...h, enableOpd: v }))}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className={!hospital.hospitalModeEnabled ? "text-muted-foreground" : undefined}>
+                    Hospital Prescription Dashboard
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    Show the clinical Prescription Dashboard under Dashboard navigation
+                  </p>
+                </div>
+                <Switch
+                  disabled={!hospital.hospitalModeEnabled}
+                  checked={hospital.hospitalModeEnabled && hospital.enablePrescriptions}
+                  onCheckedChange={(v) => setHospital((h) => ({ ...h, enablePrescriptions: v }))}
+                />
+              </div>
+
+              <Button
+                onClick={() => void handleSaveHospital()}
+                disabled={savingHospital}
+                className="gap-2"
+              >
+                {savingHospital ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                Save Hospital Settings
               </Button>
             </CardContent>
           </Card>

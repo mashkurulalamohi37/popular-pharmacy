@@ -1,9 +1,11 @@
 """
 Tenant Context, Roles & Platform Notifications Routes
 """
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from typing import Any, Dict
+import json
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_active_user
@@ -47,6 +49,43 @@ async def get_current_tenant(
         },
         "member_role": ctx["tenant_role"] or "owner",
     }
+
+
+@router.patch("/current")
+async def update_current_tenant(
+    payload: Dict[str, Any],
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Update current tenant profile and feature_flags (pharmacy, notifications, security, hospital)."""
+    ctx = _load_user_tenant_context(current_user.id, db)
+    tenant_id = ctx.get("tenant_id")
+    if not tenant_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active tenant not found")
+
+    existing_flags = dict((ctx.get("tenant") or {}).get("feature_flags") or {})
+    for flag_key in ("pharmacy", "notifications", "security", "hospital"):
+        if flag_key in payload and isinstance(payload[flag_key], dict):
+            merged = dict(existing_flags.get(flag_key) or {})
+            merged.update(payload[flag_key])
+            existing_flags[flag_key] = merged
+
+    updates = ["feature_flags = CAST(:feature_flags AS jsonb)", "updated_at = NOW()"]
+    params: Dict[str, Any] = {"tid": tenant_id, "feature_flags": json.dumps(existing_flags)}
+
+    for col in ("name", "contact_person", "phone", "email", "address", "logo_url", "theme_primary"):
+        if col in payload:
+            updates.append(f"{col} = :{col}")
+            params[col] = payload[col]
+
+    db.execute(
+        text(f"UPDATE public.tenants SET {', '.join(updates)} WHERE id = :tid"),
+        params,
+    )
+    db.commit()
+
+    refreshed = _load_user_tenant_context(current_user.id, db)
+    return {"tenant": refreshed["tenant"], "ok": True}
 
 
 @roles_router.get("")

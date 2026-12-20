@@ -101,10 +101,10 @@ async def get_pharmacy_dashboard(
     ]
 
     supplier_wise_sales_top10 = [
-        {"supplier": "Popular Pharmaceuticals Ltd.", "spend": 53388.88, "color": "#79b5f2", "percentage": 22.8},
+        {"supplier": "Square Pharmaceuticals Ltd.", "spend": 53388.88, "color": "#79b5f2", "percentage": 22.8},
         {"supplier": "Square Pharmaceuticals Plc.", "spend": 38016.76, "color": "#333a42", "percentage": 16.2},
         {"supplier": "Incepta Pharmaceuticals Ltd.", "spend": 35467.69, "color": "#8be38a", "percentage": 15.1},
-        {"supplier": "Popular Pharmaceuticals Plc.", "spend": 27711.70, "color": "#fca662", "percentage": 11.8},
+        {"supplier": "Incepta Pharmaceuticals Ltd.", "spend": 27711.70, "color": "#fca662", "percentage": 11.8},
         {"supplier": "Beximco Pharmaceuticals Ltd.", "spend": 18353.64, "color": "#6b72e1", "percentage": 7.8},
         {"supplier": "Opsonin Pharma Limited", "spend": 14578.55, "color": "#e8568c", "percentage": 6.2},
         {"supplier": "Renata Limited", "spend": 14456.45, "color": "#d8e25d", "percentage": 6.2},
@@ -132,7 +132,7 @@ async def get_pharmacy_dashboard(
         {"store": "PMC-1 Shyamoli (Unit 2)", "percentage": 17.9, "amount": 108300},
         {"store": "PMC Kushtia", "percentage": 10.5, "amount": 63500},
         {"store": "PMC Khulna-1", "percentage": 10.0, "amount": 60500},
-        {"store": "Popular Medicine Corner-1", "percentage": 8.5, "amount": 51400},
+        {"store": "Main Pharmacy Store", "percentage": 8.5, "amount": 51400},
         {"store": "PMC English Road-1", "percentage": 7.4, "amount": 44800},
         {"store": "PMC Bogura (Unit-2)", "percentage": 6.8, "amount": 41100},
         {"store": "PMC Gazipur-2", "percentage": 5.8, "amount": 35100},

@@ -41,8 +41,8 @@ function TenantLogoMark({ name, logoUrl }: { name: string; logoUrl: string | nul
 /** Company logo + name after workspace verify, or default MediFlow brand. */
 export function TenantBrandingHeader({
   branding,
-  fallbackTitle = "PharmaCare",
-  fallbackSubtitle = "Pharmacy Management System",
+  fallbackTitle = "MediFlow Pharmacy",
+  fallbackSubtitle = "Multi-Tenant Pharmacy Management",
 }: TenantBrandingHeaderProps) {
   if (branding) {
     return (

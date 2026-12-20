@@ -1,5 +1,5 @@
 /** Default logo served from the Vite public folder when tenant has no logo or remote URL fails. */
-export const DEFAULT_TENANT_LOGO_PATH = "/popular-logo.jpg";
+export const DEFAULT_TENANT_LOGO_PATH = "/favicon.svg";
 
 /**
  * Resolve tenant logo for <img src>. Supports absolute URLs, site-relative paths, and data URIs.

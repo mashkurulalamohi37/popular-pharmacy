@@ -5,7 +5,9 @@ import { NavLink } from "@/components/NavLink";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useSidebarCollapse } from "@/contexts/SidebarCollapseContext";
 import { useActiveLocation } from "@/hooks/useActiveLocation";
-import { LogOut, ChevronDown, ChevronRight, ChevronLeft, Clock, Building2 } from "lucide-react";
+import { LogOut, ChevronDown, ChevronRight, ChevronLeft, Clock, Building2, Pill } from "lucide-react";
+import { parseHospitalSettings } from "@/lib/tenant-settings";
+import { resolveTenantLogoSrc } from "@/lib/tenant-logo";
 import { AppRole } from "@/hooks/useAuth";
 import {
   mainNavigation,
@@ -167,6 +169,9 @@ export function Sidebar() {
         if (!item) return false;
         if (item.platformOperatorOnly && !isPlatformOperator) return false;
         if (item.motherAccountOnly && !isMotherAccount) return false;
+        const hospitalSettings = parseHospitalSettings(tenant?.feature_flags);
+        if (item.hospitalFeature === "opd" && !hospitalSettings.enableOpd) return false;
+        if (item.hospitalFeature === "prescriptions" && !hospitalSettings.enablePrescriptions) return false;
         if (!canAccessNavItem(item, parentKey)) return false;
         if (
           menuAccessUnrestricted &&
@@ -354,18 +359,24 @@ export function Sidebar() {
         />
       </button>
 
-      {/* Branding header: Dynamic Organization & Branch Switcher */}
+      {/* Branding header: Dynamic Multi-Tenant Organization & Branch Switcher */}
       <div className={cn("shrink-0 border-b border-slate-200 bg-white", isCollapsed ? "px-2 py-3" : "px-3.5 py-3")}>
         <div className={cn("flex min-w-0 items-center", isCollapsed ? "justify-center" : "gap-2.5")}>
-          <img
-            src="/popular-icon.png"
-            alt="Popular Logo"
-            className="h-9 w-9 shrink-0 rounded-md object-cover shadow-2xs border border-slate-200/80 bg-white"
-          />
+          {resolveTenantLogoSrc(tenant?.logo_url) ? (
+            <img
+              src={resolveTenantLogoSrc(tenant?.logo_url)!}
+              alt={tenant?.name || "Pharmacy"}
+              className="h-9 w-9 shrink-0 rounded-md object-cover shadow-2xs border border-slate-200/80 bg-white"
+            />
+          ) : (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-2xs">
+              <Pill className="h-5 w-5" />
+            </div>
+          )}
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-bold leading-tight text-slate-900 tracking-tight">
-                {tenant?.name?.trim() || "Popular Diagnostic Centre Ltd"}
+                {tenant?.name?.trim() || "MediFlow Pharmacy"}
               </p>
               <div className="mt-0.5">
                 {locations.length > 1 ? (
@@ -376,10 +387,10 @@ export function Sidebar() {
                         className="flex items-center gap-1 group text-left max-w-full hover:opacity-80 transition-opacity"
                         title="Click to switch active branch/store"
                       >
-                        <span className="truncate text-[11px] font-bold text-[#0ba4a2] group-hover:underline">
+                        <span className="truncate text-[11px] font-bold text-primary group-hover:underline">
                           {activeBranchName}
                         </span>
-                        <ChevronDown className="h-3 w-3 text-[#0ba4a2] shrink-0" />
+                        <ChevronDown className="h-3 w-3 text-primary shrink-0" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-56 z-50 bg-white">
@@ -392,19 +403,19 @@ export function Sidebar() {
                           onClick={() => setLocation(loc.id)}
                           className={cn(
                             "text-xs font-medium cursor-pointer flex items-center justify-between",
-                            loc.id === selectedLocationId && "bg-[#daf5fc] text-[#1c6499] font-bold"
+                            loc.id === selectedLocationId && "bg-secondary text-primary font-bold"
                           )}
                         >
                           <span className="truncate">{loc.name}</span>
                           {loc.id === selectedLocationId && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#3484bf]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                           )}
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : (
-                  <p className="truncate text-[11px] font-bold text-[#0ba4a2] leading-tight">
+                  <p className="truncate text-[11px] font-bold text-primary leading-tight">
                     {activeBranchName}
                   </p>
                 )}
@@ -462,59 +473,20 @@ export function Sidebar() {
         )}
       </nav>
 
-      {/* Footer: Powered by + User card */}
-      <div className="shrink-0 border-t border-slate-200/80 bg-[#f0f4f9]">
-        {/* Powered by — only shown expanded */}
-        <div
-          style={{
-            maxHeight: isCollapsed ? "0px" : "44px",
-            overflow: "hidden",
-            transition: "max-height 0.25s ease",
-          }}
+      {/* Footer: Clean Logout Action (no profile avatar) */}
+      <div className="shrink-0 border-t border-slate-200/80 bg-white p-2.5">
+        <button
+          type="button"
+          onClick={signOut}
+          title="Logout"
+          className={cn(
+            "w-full flex items-center rounded-md border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5 transition-colors",
+            isCollapsed ? "justify-center px-2" : "justify-center gap-2"
+          )}
         >
-          <div className="px-3 py-1.5 flex items-center justify-center">
-            <a
-              href="https://xactpulse.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-semibold text-slate-700 transition-all duration-150 hover:border-[#3484bf] hover:shadow-xs group whitespace-nowrap"
-            >
-              <span className="text-slate-600 font-medium">Powered by</span>
-              <span className="font-extrabold text-[#1c6499] group-hover:text-[#0284c7] transition-colors tracking-wide">
-                XactPulse
-              </span>
-            </a>
-          </div>
-        </div>
-
-        {/* User card: ICT Manager */}
-        <div className={cn("border-t border-slate-200/90 bg-white", isCollapsed ? "p-1.5" : "p-2.5")}>
-          <div className={cn("flex items-center rounded-md border border-slate-200/80 bg-slate-50/70 p-2 shadow-2xs", isCollapsed ? "justify-center" : "gap-2.5")}>
-            <div
-              title={profile?.display_name || "admin"}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#daf5fc] text-[#3484bf] font-black text-xs"
-            >
-              {getInitials(profile?.display_name || "Admin")}
-            </div>
-            {!isCollapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-bold text-slate-900 truncate">
-                  {profile?.display_name || "admin"}
-                </p>
-                <p className="text-[11px] font-semibold text-slate-600 truncate">
-                  ICT Manager &gt;
-                </p>
-              </div>
-            )}
-            <button
-              onClick={signOut}
-              title="Sign out"
-              className="p-1 rounded text-slate-400 hover:text-rose-600 transition-colors flex-shrink-0"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+          <LogOut className="h-4 w-4 shrink-0" />
+          {!isCollapsed && <span>Logout</span>}
+        </button>
       </div>
     </aside>
   );

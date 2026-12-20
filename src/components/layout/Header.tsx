@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Bell, ChevronDown, AlertTriangle, PackageX, Clock, ExternalLink, Pill } from "lucide-react";
+import { Bell, Building2, ChevronDown, AlertTriangle, PackageX, Clock, ExternalLink, Pill, LogOut } from "lucide-react";
 import { useTenantContext } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -36,7 +36,7 @@ interface Location {
 
 export function Header({ title, subtitle }: HeaderProps) {
   const navigate = useNavigate();
-  const { role, hasRole } = useAuthContext();
+  const { role, hasRole, signOut } = useAuthContext();
   const isPharmacyAdmin = hasRole(["admin"]);
   const { tenant, tenants, switchTenant } = useTenantContext();
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
@@ -324,6 +324,17 @@ export function Header({ title, subtitle }: HeaderProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void signOut()}
+          className="gap-2 text-sm font-medium text-foreground hover:text-destructive hover:border-destructive/40"
+          title="Log out"
+        >
+          <LogOut className="h-4 w-4" />
+          <span className="hidden sm:inline">Logout</span>
+        </Button>
       </div>
     </header>
   );

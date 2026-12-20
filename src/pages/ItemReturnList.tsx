@@ -137,7 +137,7 @@ export default function ItemReturnList() {
   return (
     <MainLayout
       title="Item Return List"
-      subtitle="Popular Diagnostic Centre Ltd Patient Return Registry"
+      subtitle="Sales Item Return & Refund Registry"
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}
@@ -368,7 +368,7 @@ export default function ItemReturnList() {
           <div className="p-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-600 font-medium flex items-center justify-between">
             <span>Showing {returnItems.length} return entries</span>
             <div className="flex items-center gap-1 text-[11px]">
-              <span className="font-semibold text-slate-800">Popular Diagnostic Centre Ltd</span>
+              <span className="font-semibold text-slate-800">Pharmacy Return Registry</span>
               <span>•</span>
               <span>Medicine Store BGHD</span>
             </div>

@@ -68,7 +68,7 @@ export default function BatchExpireUpdate() {
   return (
     <MainLayout
       title="Update Batch & Expire Date"
-      subtitle="Popular Diagnostic Centre Ltd Clinical Expiry Management"
+      subtitle="Batch & Expiry Date Management"
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}

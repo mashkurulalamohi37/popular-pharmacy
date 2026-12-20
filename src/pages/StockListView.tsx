@@ -98,7 +98,7 @@ export default function StockListView() {
   return (
     <MainLayout
       title="Stock List"
-      subtitle="Popular Diagnostic Centre Ltd Pharmacy Services"
+      subtitle="Live Pharmacy Stock Inventory"
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}

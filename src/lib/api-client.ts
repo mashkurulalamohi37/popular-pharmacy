@@ -676,6 +676,7 @@ class ApiClient {
     pharmacy?: Record<string, unknown>;
     notifications?: Record<string, unknown>;
     security?: Record<string, unknown>;
+    hospital?: Record<string, unknown>;
   }) {
     return this.request<{ tenant: unknown }>('/tenants/current', {
       method: 'PATCH',

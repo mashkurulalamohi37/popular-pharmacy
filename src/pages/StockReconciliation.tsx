@@ -124,7 +124,7 @@ export default function StockReconciliation() {
       const activeStoreId = locations.find((l) => l.name === store)?.id || selectedLocationId || locations[0]?.id;
       return apiClient.post<{ message: string; id: string }>("/stock/adjustment", {
         store_id: activeStoreId,
-        notes: `eGHealth Reconciliation for ${store}`,
+        notes: `Stock Reconciliation for ${store}`,
         items: draftItems.map((item) => ({
           medicine_id: item.medicineId,
           adjusted_qty: item.reconQty,
@@ -147,7 +147,7 @@ export default function StockReconciliation() {
   return (
     <MainLayout
       title="Stock Reconciliation"
-      subtitle="Popular Diagnostic Centre Ltd Inventory Audit"
+      subtitle="Store Stock Reconciliation & Adjustments"
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}

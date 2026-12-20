@@ -95,7 +95,14 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
                     t.plan_code,
                     t.status AS tenant_status,
                     t.logo_url,
-                    t.theme_primary
+                    t.theme_primary,
+                    t.contact_person,
+                    t.phone,
+                    t.email,
+                    t.address,
+                    t.billing_email,
+                    COALESCE(t.feature_flags, '{}'::jsonb) AS feature_flags,
+                    COALESCE(t.enabled_modules, '["pos","inventory","purchasing","accounts","reports"]'::jsonb) AS enabled_modules
                 FROM public.tenant_members tm
                 JOIN public.tenants t ON t.id = tm.tenant_id
                 WHERE tm.user_id = :user_id
@@ -105,6 +112,7 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
             {"user_id": str(user_id)},
         ).mappings().all()
     except Exception:
+        db.rollback()
         return {
             "tenant_id": None,
             "membership_id": None,
@@ -114,8 +122,8 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
             "membership_status": "active",
         }
 
-    tenants = [
-        {
+    def _row_to_tenant(r):
+        return {
             "id": str(r["tenant_id"]),
             "name": str(r["name"]),
             "slug": str(r["slug"]),
@@ -123,12 +131,19 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
             "plan_code": str(r["plan_code"] or "professional"),
             "status": str(r["tenant_status"] or "active"),
             "logo_url": r["logo_url"],
-            "theme_primary": str(r["theme_primary"] or "#0d9488"),
+            "theme_primary": str(r["theme_primary"] or "#3484bf"),
+            "contact_person": r.get("contact_person"),
+            "phone": r.get("phone"),
+            "email": r.get("email"),
+            "address": r.get("address"),
+            "billing_email": r.get("billing_email"),
+            "feature_flags": r.get("feature_flags") or {},
+            "enabled_modules": r.get("enabled_modules") or ["pos", "inventory", "purchasing", "accounts", "reports"],
             "member_role": str(r["member_role"] or "owner"),
             "is_default": bool(r["is_default"]),
         }
-        for r in rows
-    ]
+
+    tenants = [_row_to_tenant(r) for r in rows]
 
     chosen = None
     if company_code:
@@ -141,11 +156,13 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
         chosen = rows[0]
 
     if not chosen:
-        # Fall back to active DEFAULT tenant so local login never gets stuck in pending approval
         fallback = db.execute(
             text(
                 """
-                SELECT id, name, slug, company_code, plan_code, status, logo_url, theme_primary
+                SELECT id, name, slug, company_code, plan_code, status, logo_url, theme_primary,
+                       contact_person, phone, email, address, billing_email,
+                       COALESCE(feature_flags, '{}'::jsonb) AS feature_flags,
+                       COALESCE(enabled_modules, '["pos","inventory","purchasing","accounts","reports"]'::jsonb) AS enabled_modules
                 FROM public.tenants
                 WHERE status = 'active'
                 ORDER BY (upper(company_code) = 'DEFAULT') DESC, created_at ASC
@@ -162,7 +179,14 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
                 "plan_code": str(fallback["plan_code"] or "professional"),
                 "status": str(fallback["status"] or "active"),
                 "logo_url": fallback["logo_url"],
-                "theme_primary": str(fallback["theme_primary"] or "#0d9488"),
+                "theme_primary": str(fallback["theme_primary"] or "#3484bf"),
+                "contact_person": fallback.get("contact_person"),
+                "phone": fallback.get("phone"),
+                "email": fallback.get("email"),
+                "address": fallback.get("address"),
+                "billing_email": fallback.get("billing_email"),
+                "feature_flags": fallback.get("feature_flags") or {},
+                "enabled_modules": fallback.get("enabled_modules") or ["pos", "inventory", "purchasing", "accounts", "reports"],
                 "member_role": "owner",
                 "is_default": True,
             }
@@ -183,18 +207,7 @@ def _load_user_tenant_context(user_id, db: Session, company_code: Optional[str] 
             "membership_status": "active",
         }
 
-    t_obj = {
-        "id": str(chosen["tenant_id"]),
-        "name": str(chosen["name"]),
-        "slug": str(chosen["slug"]),
-        "company_code": str(chosen["company_code"] or chosen["slug"]),
-        "plan_code": str(chosen["plan_code"] or "professional"),
-        "status": str(chosen["tenant_status"] or "active"),
-        "logo_url": chosen["logo_url"],
-        "theme_primary": str(chosen["theme_primary"] or "#0d9488"),
-        "member_role": str(chosen["member_role"] or "owner"),
-        "is_default": bool(chosen["is_default"]),
-    }
+    t_obj = _row_to_tenant(chosen)
     return {
         "tenant_id": str(chosen["tenant_id"]),
         "membership_id": str(chosen["membership_id"]),

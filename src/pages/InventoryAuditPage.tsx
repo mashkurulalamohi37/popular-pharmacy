@@ -104,7 +104,7 @@ export default function InventoryAuditPage() {
   return (
     <MainLayout
       title="Inventory Audit"
-      subtitle="Popular Diagnostic Centre Ltd Clinical Audit Management (Live Database)"
+      subtitle="Physical Inventory Audit & Stock Verification"
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}

@@ -17,6 +17,18 @@ export interface TenantSecuritySettings {
   twoFactorAuth: boolean;
 }
 
+export interface TenantHospitalSettings {
+  hospitalModeEnabled: boolean;
+  enableOpd: boolean;
+  enablePrescriptions: boolean;
+}
+
+export const DEFAULT_HOSPITAL_SETTINGS: TenantHospitalSettings = {
+  hospitalModeEnabled: false,
+  enableOpd: false,
+  enablePrescriptions: false,
+};
+
 export const DEFAULT_NOTIFICATION_SETTINGS: TenantNotificationSettings = {
   lowStockAlert: true,
   expiryAlert: true,
@@ -68,6 +80,20 @@ export function parsePharmacyExtraSettings(
   return {
     vatNumber: p.vatNumber ? String(p.vatNumber) : "",
     drugLicense: p.drugLicense ? String(p.drugLicense) : "",
+  };
+}
+
+export function parseHospitalSettings(
+  flags: Record<string, unknown> | undefined
+): TenantHospitalSettings {
+  const raw = flags?.hospital;
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_HOSPITAL_SETTINGS };
+  const h = raw as Record<string, unknown>;
+  const hospitalModeEnabled = Boolean(h.hospitalModeEnabled);
+  return {
+    hospitalModeEnabled,
+    enableOpd: hospitalModeEnabled && h.enableOpd !== false,
+    enablePrescriptions: hospitalModeEnabled && h.enablePrescriptions !== false,
   };
 }
 

@@ -160,20 +160,33 @@ def bootstrap():
                 );
                 ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS company_code TEXT;
                 ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS logo_url TEXT;
-                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS theme_primary TEXT DEFAULT '#0d9488';
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS theme_primary TEXT DEFAULT '#3484bf';
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS contact_person TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS phone TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS email TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS address TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS billing_email TEXT;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS feature_flags JSONB NOT NULL DEFAULT '{}'::jsonb;
+                ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS enabled_modules JSONB NOT NULL DEFAULT '["pos","inventory","purchasing","accounts","reports"]'::jsonb;
             """)
             cur.execute("SELECT id FROM public.tenants WHERE slug = 'default' LIMIT 1;")
             row = cur.fetchone()
             if row:
                 tenant_id = row[0]
                 cur.execute(
-                    "UPDATE public.tenants SET company_code = COALESCE(company_code, 'DEFAULT'), status = 'active' WHERE id = %s;",
+                    """
+                    UPDATE public.tenants
+                    SET company_code = COALESCE(company_code, 'DEFAULT'),
+                        name = CASE WHEN lower(name) LIKE '%popular%' THEN 'MediFlow Pharmacy' ELSE name END,
+                        status = 'active'
+                    WHERE id = %s;
+                    """,
                     (tenant_id,),
                 )
             else:
                 cur.execute("""
                     INSERT INTO public.tenants (id, name, slug, company_code, plan_code, status)
-                    VALUES ('00000000-0000-0000-0000-000000000001', 'Popular Diagnostic Centre Ltd', 'default', 'DEFAULT', 'professional', 'active')
+                    VALUES ('00000000-0000-0000-0000-000000000001', 'MediFlow Pharmacy', 'default', 'DEFAULT', 'professional', 'active')
                     RETURNING id;
                 """)
                 tenant_id = cur.fetchone()[0]
@@ -252,12 +265,15 @@ def bootstrap():
             )
 
             # Ensure at least one active store location exists
+            cur.execute(
+                "UPDATE public.locations SET name = 'Main Pharmacy Store' WHERE name = 'Popular Pharmacy - Main Store';"
+            )
             cur.execute("SELECT COUNT(*) FROM public.locations WHERE is_active = TRUE;")
             if cur.fetchone()[0] == 0:
                 cur.execute(
                     """
                     INSERT INTO public.locations (id, name, address, phone, is_active, created_at, updated_at)
-                    VALUES (gen_random_uuid(), 'Popular Pharmacy - Main Store', 'Dhanmondi, Dhaka', '01713493000', TRUE, NOW(), NOW());
+                    VALUES (gen_random_uuid(), 'Main Pharmacy Store', 'Main Branch', '01700000000', TRUE, NOW(), NOW());
                     """
                 )
 
