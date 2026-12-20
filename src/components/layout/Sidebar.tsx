@@ -472,6 +472,31 @@ export function Sidebar() {
           </div>
         )}
       </nav>
+
+      {/* Footer: Powered by XactPulse */}
+      <div className="shrink-0 border-t border-slate-200/80 bg-[#f0f4f9]">
+        <div
+          style={{
+            maxHeight: isCollapsed ? "0px" : "48px",
+            overflow: "hidden",
+            transition: "max-height 0.25s ease",
+          }}
+        >
+          <div className="px-3 py-2 flex items-center justify-center">
+            <a
+              href="https://xactpulse.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-semibold text-slate-700 transition-all duration-150 hover:border-primary hover:shadow-xs group whitespace-nowrap"
+            >
+              <span className="text-slate-600 font-medium">Powered by</span>
+              <span className="font-extrabold text-primary group-hover:text-accent transition-colors tracking-wide">
+                XactPulse
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
     </aside>
   );
 }

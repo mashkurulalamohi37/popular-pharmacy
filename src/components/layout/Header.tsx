@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { Bell, Building2, ChevronDown, AlertTriangle, PackageX, Clock, ExternalLink, Pill, LogOut, User, Settings as SettingsIcon, Mail, ShieldCheck } from "lucide-react";
+import { Bell, Building2, ChevronDown, AlertTriangle, PackageX, Clock, ExternalLink, Pill, LogOut, User, Settings as SettingsIcon, Mail, ShieldCheck, MapPin } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -389,60 +390,85 @@ export function Header({ title, subtitle }: HeaderProps) {
         </DropdownMenu>
 
         <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
+          <DialogContent className="sm:max-w-md p-0 overflow-hidden gap-0">
+            <DialogHeader className="px-6 pt-5 pb-4 border-b border-border/60 bg-muted/20">
+              <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
                 <User className="h-5 w-5 text-primary" />
                 My Profile
               </DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="text-xs text-muted-foreground">
                 Account and workspace details for the signed-in user.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-base font-bold">
+
+            <div className="px-6 py-5 space-y-5">
+              <div className="flex items-center gap-3.5 rounded-xl border border-border/80 bg-secondary/40 p-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-base font-bold shadow-xs">
                   {(profile?.display_name || user?.email || "A").slice(0, 2).toUpperCase()}
                 </div>
-                <div className="min-w-0">
-                  <p className="font-semibold text-foreground truncate">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-foreground truncate">
                     {profile?.display_name || "Admin User"}
                   </p>
-                  <p className="text-xs text-muted-foreground capitalize">
+                  <p className="text-xs font-medium text-primary capitalize mt-0.5">
                     {role || "admin"}
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2.5 text-sm">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Mail className="h-4 w-4" /> Email
+              <div className="rounded-xl border border-border/80 divide-y divide-border/70 bg-card text-sm">
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                    <Mail className="h-4 w-4 text-primary/80" /> Email
                   </span>
-                  <span className="font-medium text-foreground">{user?.email || "—"}</span>
+                  <span className="font-medium text-foreground truncate text-right">
+                    {user?.email || "—"}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <ShieldCheck className="h-4 w-4" /> Role
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                    <ShieldCheck className="h-4 w-4 text-primary/80" /> Role
                   </span>
-                  <span className="font-medium capitalize text-foreground">{role || "admin"}</span>
+                  <span className="font-medium capitalize text-foreground text-right">
+                    {role || "admin"}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Building2 className="h-4 w-4" /> Organization
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                    <Building2 className="h-4 w-4 text-primary/80" /> Organization
                   </span>
-                  <span className="font-medium text-foreground">
+                  <span className="font-medium text-foreground truncate text-right">
                     {tenant?.name || "MediFlow Pharmacy"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Active Branch</span>
-                  <span className="font-medium text-foreground">
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                    <MapPin className="h-4 w-4 text-primary/80" /> Active Branch
+                  </span>
+                  <span className="font-medium text-foreground truncate text-right">
                     {selectedLocation?.name || "Main Pharmacy Store"}
                   </span>
                 </div>
               </div>
             </div>
+
+            <DialogFooter className="px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-between sm:justify-between gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive hover:bg-destructive/5 border-destructive/30 gap-1.5"
+                onClick={() => {
+                  setProfileDialogOpen(false);
+                  void signOut();
+                }}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </Button>
+              <Button size="sm" onClick={() => setProfileDialogOpen(false)}>
+                Close
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
