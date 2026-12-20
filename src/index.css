@@ -268,9 +268,9 @@
     @apply h-10 px-4 rounded-md font-semibold text-foreground border border-slate-300 bg-white shadow-sm hover:bg-slate-100;
   }
 
-  /* Slate bar: force header cells to light text (TableHead defaults to text-foreground otherwise). */
+  /* Primary Clinical Blue table header bar across all ERP forms & lists */
   .os-table-head {
-    @apply bg-slate-600 text-sm text-white [&_th]:!text-white [&_th]:font-semibold;
+    @apply bg-primary text-sm text-white [&_th]:!text-white [&_th]:font-semibold;
   }
 
   .os-table-row {

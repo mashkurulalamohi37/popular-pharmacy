@@ -23,7 +23,8 @@ from app.api.v1 import (
     dashboard,
     pharmacy_reports,
     public_tenant,
-    tenants
+    tenants,
+    billing_and_saas
 )
 
 api_router = APIRouter()
@@ -31,6 +32,9 @@ api_router = APIRouter()
 # Include route modules
 api_router.include_router(public_tenant.router, prefix="/public", tags=["public-tenant"])
 api_router.include_router(tenants.router, prefix="/tenants", tags=["tenants"])
+api_router.include_router(billing_and_saas.tenant_extra_router, prefix="/tenants", tags=["tenants-plans"])
+api_router.include_router(billing_and_saas.billing_router, prefix="/billing", tags=["billing"])
+api_router.include_router(billing_and_saas.saas_admin_router, prefix="/saas-admin", tags=["saas-admin"])
 api_router.include_router(tenants.roles_router, prefix="/tenant-roles", tags=["tenant-roles"])
 api_router.include_router(tenants.notifications_router, prefix="/tenant-notifications", tags=["tenant-notifications"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
