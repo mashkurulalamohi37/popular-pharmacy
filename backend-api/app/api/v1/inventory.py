@@ -8,8 +8,11 @@ from typing import Optional, List
 from decimal import Decimal
 import uuid
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_active_user
+from app.core.logging import logger
+from app.services.medidata_client import medidata_client, map_product_to_medicine
 from app.models.user import User
 from app.models.location import Location
 from app.models.medicine import Medicine
@@ -76,34 +79,84 @@ async def delete_location(
 
 # ==================== Medicines ====================
 
-@router.get("/medicines", response_model=List[MedicineResponse])
+@router.get("/medicines")
 async def get_medicines(
     active_only: Optional[bool] = Query(True, description="Filter active medicines only"),
     approved_only: Optional[bool] = Query(None, description="Filter approved medicines only"),
-    search: Optional[str] = Query(None, description="Search by name or barcode"),
+    search: Optional[str] = Query(None, description="Search by name, generic, or barcode"),
+    skip: int = Query(0, ge=0, description="Pagination offset"),
+    limit: int = Query(200, ge=1, le=1000, description="Page size"),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
-    """Get medicines"""
-    query = db.query(Medicine)
-    
-    if active_only:
-        query = query.filter(Medicine.is_active == True)
-    
-    if approved_only is not None:
-        query = query.filter(Medicine.approved == approved_only)
-    
-    if search:
-        search_term = f"%{search.lower()}%"
-        query = query.filter(
-            or_(
-                func.lower(Medicine.name).like(search_term),
-                func.lower(Medicine.barcode).like(search_term) if Medicine.barcode else False
+    """Get medicines (live from Medidata Hub read-only API, merged with local DB medicines)"""
+    results = []
+    seen_ids = set()
+    seen_keys = set()
+
+    if settings.MEDIDATA_ENABLED and approved_only is not False:
+        try:
+            payload = await medidata_client.get_products(
+                skip=skip,
+                limit=limit,
+                search=search,
+                is_active=True if active_only else None,
             )
-        )
-    
-    medicines = query.order_by(Medicine.name).all()
-    return medicines
+            raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+            for item in raw_items:
+                mapped = map_product_to_medicine(item)
+                mid = mapped["id"]
+                key = (mapped["name"].strip().lower(), (mapped.get("barcode") or "").strip().lower())
+                seen_ids.add(mid)
+                seen_keys.add(key)
+                results.append(mapped)
+        except Exception as exc:
+            logger.warning(f"Medidata Hub /products/ unavailable, falling back to local DB: {exc}")
+
+    try:
+        query = db.query(Medicine)
+        if active_only:
+            query = query.filter(Medicine.is_active == True)
+        if approved_only is not None:
+            query = query.filter(Medicine.approved == approved_only)
+        if search:
+            search_term = f"%{search.lower()}%"
+            query = query.filter(
+                or_(
+                    func.lower(Medicine.name).like(search_term),
+                    func.lower(func.coalesce(Medicine.barcode, "")).like(search_term),
+                    func.lower(func.coalesce(Medicine.generic_name, "")).like(search_term),
+                )
+            )
+        local_medicines = query.order_by(Medicine.name).all()
+        for m in local_medicines:
+            mid = str(m.id)
+            key = ((m.name or "").strip().lower(), (m.barcode or "").strip().lower())
+            if mid in seen_ids or key in seen_keys:
+                continue
+            results.append({
+                "id": mid,
+                "barcode": m.barcode,
+                "item_code": m.barcode,
+                "name": m.name,
+                "generic_name": m.generic_name,
+                "manufacturer": m.manufacturer,
+                "category": m.category,
+                "unit": m.unit,
+                "uom_name": m.unit,
+                "schedule_type": m.schedule_type,
+                "requires_prescription": m.requires_prescription,
+                "reorder_level": m.reorder_level,
+                "is_active": m.is_active,
+                "approved": m.approved,
+                "source": "local",
+                "created_at": m.created_at.isoformat() if m.created_at else None,
+                "updated_at": m.updated_at.isoformat() if m.updated_at else None,
+            })
+    except Exception as exc:
+        logger.warning(f"Local medicines query failed: {exc}")
+
+    return results
 
 @router.post("/medicines", response_model=MedicineResponse)
 async def create_medicine(
@@ -514,44 +567,67 @@ async def get_generic_names(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
-    """Get generic names"""
+    """Get generic names (live from Medidata Hub read-only API, with local DB fallback)"""
+    if settings.MEDIDATA_ENABLED:
+        try:
+            payload = await medidata_client.get_generic_names(
+                skip=skip or 0,
+                limit=limit or 100,
+                search=search,
+                status_filter=status,
+            )
+            raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+            items = []
+            for gn in raw_items:
+                st = gn.get("status", 1)
+                items.append({
+                    "generic_name_id": str(gn.get("generic_name_dim_id") or gn.get("id") or ""),
+                    "legacy_int_id": gn.get("generic_name_pk_no") or gn.get("legacy_int_id"),
+                    "generic_name": gn.get("generic_name") or gn.get("name") or "",
+                    "therapeutic_class": gn.get("therapeutic_class"),
+                    "description": gn.get("description"),
+                    "atc_code": gn.get("atc_code"),
+                    "icd10_candidate": gn.get("icd10_candidate"),
+                    "status": st,
+                    "status_label": "Active" if st == 1 else "Inactive",
+                    "total_products": 0,
+                    "total_barcodes": 0,
+                    "active_products": 0,
+                    "active_barcodes": 0,
+                })
+            return {
+                "items": items,
+                "total": payload.get("total", len(items)) if isinstance(payload, dict) else len(items),
+                "skip": skip or 0,
+                "limit": limit or 100,
+            }
+        except Exception as exc:
+            logger.warning(f"Medidata Hub generic-names unavailable, falling back to local DB: {exc}")
+
     query = db.query(GenericName)
-    
     if status is not None:
         query = query.filter(GenericName.status == status)
-    
     if search:
         search_term = f"%{search.lower()}%"
         query = query.filter(func.lower(GenericName.generic_name).like(search_term))
-    
-    # Get total count
     total = query.count()
-    
-    # Apply pagination
     query = query.order_by(GenericName.generic_name).offset(skip).limit(limit)
     generic_names = query.all()
-    
-    # Format response to match frontend expectations
-    items = []
-    for gn in generic_names:
-        items.append({
+    items = [
+        {
             "generic_name_id": str(gn.id),
             "generic_name": gn.generic_name,
             "therapeutic_class": gn.therapeutic_class,
             "status": gn.status,
             "status_label": "Active" if gn.status == 1 else "Inactive",
-            "total_products": 0,  # Can be calculated if needed
+            "total_products": 0,
             "total_barcodes": 0,
             "active_products": 0,
-            "active_barcodes": 0
-        })
-    
-    return {
-        "items": items,
-        "total": total,
-        "skip": skip,
-        "limit": limit
-    }
+            "active_barcodes": 0,
+        }
+        for gn in generic_names
+    ]
+    return {"items": items, "total": total, "skip": skip, "limit": limit}
 
 
 # ==================== Batch Expiry Update ====================
@@ -692,3 +768,230 @@ async def get_product_classification_tree(db: Session = Depends(get_db)):
         return tree
     except Exception as e:
         return []
+
+# ==================== Medidata Hub Master Data (Read-Only Live GET) ====================
+
+@router.get("/dosage-forms")
+async def get_dosage_forms(
+    active_only: Optional[bool] = Query(True),
+    search: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=1000),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Live Dosage Forms from Medidata Hub GET /medicine-setup/dosage-form/"""
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        payload = await medidata_client.get_dosage_forms(
+            skip=skip,
+            limit=limit,
+            search=search,
+            status_filter=1 if active_only else None,
+        )
+        raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+        return [
+            {
+                "id": str(it.get("dosage_form_pk_no") or it.get("id")),
+                "dosage_form_pk_no": it.get("dosage_form_pk_no") or it.get("id"),
+                "dosage_form_id": it.get("dosage_form_id"),
+                "code": it.get("dosage_form_id") or it.get("list_primary_id"),
+                "name": it.get("dosage_form_name") or it.get("name") or "",
+                "unified_numeric_code": it.get("e_rx_dosage_form_num") or it.get("dosage_form_pk_no"),
+                "description": it.get("description"),
+                "brand_names_count": it.get("brand_names_count"),
+                "status": it.get("status", 1),
+                "is_active": it.get("status", 1) == 1,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+            for it in raw_items
+        ]
+    except Exception as exc:
+        logger.warning(f"Medidata Hub dosage-forms unavailable: {exc}")
+        return []
+
+
+@router.get("/pharma-manufacturers")
+async def get_pharma_manufacturers(
+    search: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=1000),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Live Pharma Manufacturers / Companies from Medidata Hub GET /companies/"""
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        payload = await medidata_client.get_companies(skip=skip, limit=limit, search=search)
+        raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+        return [
+            {
+                "id": str(it.get("company_dim_id") or it.get("id")),
+                "company_dim_id": it.get("company_dim_id") or it.get("id"),
+                "name": it.get("company_name") or it.get("name") or "",
+                "email": it.get("email"),
+                "website": it.get("website"),
+                "contact_number": it.get("contact_number"),
+                "is_active": bool(it.get("is_active", it.get("status", 1) == 1)),
+                "created_at": it.get("created_at") or now_iso,
+                "updated_at": it.get("updated_at") or now_iso,
+            }
+            for it in raw_items
+        ]
+    except Exception as exc:
+        logger.warning(f"Medidata Hub companies unavailable: {exc}")
+        return []
+
+
+@router.get("/uom")
+async def get_uom_list(
+    active_only: Optional[bool] = Query(True),
+    search: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(200, ge=1, le=1000),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Live Units of Measure from Medidata Hub GET /medicine-setup/uom/"""
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        payload = await medidata_client.get_uom(
+            skip=skip,
+            limit=limit,
+            search=search,
+            status_filter=1 if active_only else None,
+        )
+        raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+        return [
+            {
+                "id": str(it.get("id") or it.get("uom_pk_no")),
+                "uom_pk_no": it.get("uom_pk_no") or it.get("legacy_int_id"),
+                "name": it.get("uom_name") or it.get("name") or "",
+                "abbreviation": it.get("uom_name") or it.get("name") or "",
+                "description": it.get("description"),
+                "status": it.get("status", 1),
+                "is_active": it.get("status", 1) == 1,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+            for it in raw_items
+        ]
+    except Exception as exc:
+        logger.warning(f"Medidata Hub UOM unavailable: {exc}")
+        return []
+
+
+@router.get("/medicine-strengths")
+async def get_medicine_strengths(
+    search: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=1000),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Live Brand Strengths from Medidata Hub GET /medicine-setup/brand-strength/"""
+    try:
+        payload = await medidata_client.get_brand_strengths(
+            skip=skip, limit=limit, search=search, status_filter=1
+        )
+        raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+        return [
+            {
+                "id": str(it.get("id") or it.get("brand_strength_pk_no")),
+                "brand_strength_pk_no": it.get("brand_strength_pk_no") or it.get("legacy_int_id"),
+                "name": it.get("strength_name") or it.get("name") or "",
+                "description": it.get("strength_description"),
+                "status": it.get("status", 1),
+                "is_active": it.get("status", 1) == 1,
+            }
+            for it in raw_items
+        ]
+    except Exception as exc:
+        logger.warning(f"Medidata Hub brand-strength unavailable: {exc}")
+        return []
+
+
+@router.get("/medex-catalog")
+async def get_medex_catalog(
+    search: Optional[str] = Query(None),
+    dosage_form: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=500),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Live paginated medicine catalog powered by Medidata Hub GET /products/"""
+    skip = (page - 1) * limit
+    try:
+        payload = await medidata_client.get_products(
+            skip=skip, limit=limit, search=search, is_active=True
+        )
+        raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+        total = payload.get("total", len(raw_items)) if isinstance(payload, dict) else len(raw_items)
+        items = []
+        for it in raw_items:
+            df = it.get("dosage_form_name") or ""
+            if dosage_form and dosage_form.upper() != "ALL" and dosage_form.lower() not in df.lower():
+                continue
+            mapped = map_product_to_medicine(it)
+            items.append({
+                "id": mapped["id"],
+                "medex_id": str(it.get("id")),
+                "brand_name": mapped["name"],
+                "generic_name": mapped["generic_name"] or "",
+                "strength": mapped.get("pack_size") or "",
+                "dosage_form": df,
+                "manufacturer": mapped["manufacturer"] or "",
+                "unit_price": mapped["unit_price"] or mapped["mrp"] or 0,
+                "strip_price": mapped["mrp_of_strip"] or 0,
+                "trade_price": mapped["trade_price"] or 0,
+                "pack_size": mapped["pack_size"] or "",
+                "category": mapped["category"] or "Allopathic",
+                "item_code": mapped["item_code"] or "",
+                "is_verified": True,
+            })
+        return {
+            "data": items,
+            "total": total,
+            "page": page,
+            "limit": limit,
+            "totalPages": max(1, (total + limit - 1) // limit),
+        }
+    except Exception as exc:
+        logger.warning(f"Medidata Hub catalog unavailable: {exc}")
+        return {"data": [], "total": 0, "page": page, "limit": limit, "totalPages": 1}
+
+
+@router.get("/medex-catalog/live-search")
+async def live_search_medex_catalog(
+    q: str = Query(..., min_length=1),
+    limit: int = Query(50, ge=1, le=200),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Live search against Medidata Hub GET /products/?search=..."""
+    try:
+        payload = await medidata_client.get_products(skip=0, limit=limit, search=q, is_active=True)
+        raw_items = payload.get("items", []) if isinstance(payload, dict) else (payload or [])
+        results = []
+        for it in raw_items:
+            mapped = map_product_to_medicine(it)
+            results.append({
+                "id": mapped["id"],
+                "medex_id": str(it.get("id")),
+                "brand_name": mapped["name"],
+                "generic_name": mapped["generic_name"] or "",
+                "strength": mapped.get("pack_size") or "",
+                "dosage_form": mapped["dosage_form"] or "",
+                "manufacturer": mapped["manufacturer"] or "",
+                "unit_price": mapped["unit_price"] or mapped["mrp"] or 0,
+                "strip_price": mapped["mrp_of_strip"] or 0,
+                "trade_price": mapped["trade_price"] or 0,
+                "pack_size": mapped["pack_size"] or "",
+                "category": mapped["category"] or "Allopathic",
+                "item_code": mapped["item_code"] or "",
+                "is_verified": True,
+            })
+        return {"results": results, "data": results, "total": payload.get("total", len(results))}
+    except Exception as exc:
+        logger.warning(f"Medidata Hub live-search unavailable: {exc}")
+        return {"results": [], "data": [], "total": 0}
+

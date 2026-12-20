@@ -1,0 +1,89 @@
+name: popular-pharmacy
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: popular-pharmacy-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mediflow}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:5443:5432"
+    volumes:
+      - popular_pharmacy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-mediflow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - popular-pharmacy-net
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile
+    container_name: popular-pharmacy-backend
+    command: sh -c "python /app/bootstrap_db.py && uvicorn app.main:app --host 0.0.0.0 --port 3001"
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "3001"
+      DB_HOST: popular-pharmacy-postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-mediflow}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:-popular-pharmacy-prod-secret-2026}
+      FRONTEND_URL: http://118.179.223.42:3019
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@mediflow.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      MIGRATIONS_ROOT: /app/db_migrations
+      MEDIDATA_ENABLED: "true"
+      MEDIDATA_API_URL: ${MEDIDATA_API_URL:-http://103.168.140.89:9086/api/v1}
+      MEDIDATA_USERNAME: ${MEDIDATA_USERNAME:-admin}
+      MEDIDATA_PASSWORD: ${MEDIDATA_PASSWORD:-admin123}
+    volumes:
+      - ./server/migrations:/app/db_migrations/server:ro
+      - ./supabase/migrations:/app/db_migrations/supabase:ro
+    ports:
+      - "0.0.0.0:9102:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/health')\""]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    networks:
+      - popular-pharmacy-net
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: popular-pharmacy-frontend
+    volumes:
+      - ./nginx.server.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "0.0.0.0:3019:80"
+    depends_on:
+      - backend
+    networks:
+      - popular-pharmacy-net
+    restart: unless-stopped
+
+volumes:
+  popular_pharmacy_pgdata:
+
+networks:
+  popular-pharmacy-net:
+    driver: bridge

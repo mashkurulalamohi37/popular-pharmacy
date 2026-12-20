@@ -45,6 +45,7 @@ class Settings(BaseSettings):
         "http://127.0.0.1:8081",
         "http://118.179.223.42:8081",
         "http://118.179.223.42:3005",
+        "http://118.179.223.42:3019",
         "http://118.179.223.42",
     ]
     
@@ -58,6 +59,14 @@ class Settings(BaseSettings):
     
     # Frontend URL
     FRONTEND_URL: str = "http://localhost:5173"
+
+    # Medidata Hub Read-Only Master Data API
+    MEDIDATA_ENABLED: bool = True
+    MEDIDATA_API_URL: str = "http://103.168.140.89:9086/api/v1"
+    MEDIDATA_USERNAME: str = "admin"
+    MEDIDATA_PASSWORD: str = "admin123"
+    MEDIDATA_TIMEOUT_SECONDS: float = 15.0
+    MEDIDATA_CACHE_TTL_SECONDS: int = 60
     
     model_config = SettingsConfigDict(
         env_file=".env",
