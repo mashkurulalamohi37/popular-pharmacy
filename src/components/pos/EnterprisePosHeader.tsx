@@ -254,6 +254,16 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
                 <Search className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden sm:inline">Find</span>
               </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={onOpenQuickCustomerModal}
+                className="h-8 w-8 p-0 bg-primary hover:bg-primary/90 text-primary-foreground shrink-0 shadow-xs"
+                title="Quick add new customer"
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
             </div>
           </div>
 
