@@ -246,7 +246,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                 Actual Amount:
               </span>
               <span className="w-[48%] bg-white border border-l-0 border-[#bce3f7] rounded-r px-2 flex items-center justify-end font-mono font-bold text-slate-900 text-xs tabular-nums">
-                ৳ {formatCurrencyWithCommas(actualAmount || 0)}
+                {formatCurrencyWithCommas(actualAmount || 0)}
               </span>
             </div>
 
@@ -256,7 +256,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                 Total Discount:
               </span>
               <span className="w-[48%] bg-white border border-l-0 border-[#bce3f7] rounded-r px-2 flex items-center justify-end font-mono font-semibold text-emerald-700 text-xs tabular-nums">
-                {totalDiscount > 0 ? `- ৳ ${formatCurrencyWithCommas(totalDiscount)}` : "৳ 0.00"}
+                {totalDiscount > 0 ? `- ${formatCurrencyWithCommas(totalDiscount)}` : "৳ 0.00"}
               </span>
             </div>
 
@@ -266,7 +266,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                 Total Amount:
               </span>
               <span className="w-[48%] bg-white border border-l-0 border-[#bce3f7] rounded-r px-2 flex items-center justify-end font-mono font-extrabold text-[#3484bf] text-sm tabular-nums">
-                ৳ {formatCurrencyWithCommas(totalAmount || 0)}
+                {formatCurrencyWithCommas(totalAmount || 0)}
               </span>
             </div>
 
@@ -276,7 +276,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                 Rec. Amount:
               </span>
               <span className="w-[48%] bg-white border border-l-0 border-[#bce3f7] rounded-r px-2 flex items-center justify-end font-mono font-semibold text-slate-800 text-xs tabular-nums">
-                ৳ {formatCurrencyWithCommas(receivedAmount || 0)}
+                {formatCurrencyWithCommas(receivedAmount || 0)}
               </span>
             </div>
 
@@ -290,7 +290,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                   dueAmount > 0.01 ? "text-[#d32f2f]" : "text-emerald-700"
                 }`}
               >
-                ৳ {formatCurrencyWithCommas(dueAmount || 0)}
+                {formatCurrencyWithCommas(dueAmount || 0)}
               </span>
             </div>
           </div>
@@ -471,17 +471,17 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                           {sale.item_count || sale.sale_items?.length || "-"}
                         </td>
                         <td className="p-2 text-right font-semibold tabular-nums text-slate-800">
-                          ৳ {formatCurrencyWithCommas(sale.grand_total || 0)}
+                          {formatCurrencyWithCommas(sale.grand_total || 0)}
                         </td>
                         <td className="p-2 text-right tabular-nums text-emerald-700 font-medium">
-                          ৳ {formatCurrencyWithCommas(sale.amount_received || 0)}
+                          {formatCurrencyWithCommas(sale.amount_received || 0)}
                         </td>
                         <td
                           className={`p-2 text-right tabular-nums font-bold ${
                             Number(sale.amount_due) > 0 ? "text-red-600" : "text-slate-500"
                           }`}
                         >
-                          ৳ {formatCurrencyWithCommas(sale.amount_due || 0)}
+                          {formatCurrencyWithCommas(sale.amount_due || 0)}
                         </td>
                         <td className="p-2 text-center">
                           <div className="flex items-center justify-center gap-1">
@@ -585,7 +585,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
                       <div className="text-right">
                         <div className="text-[10px] text-slate-500">Estimated Total</div>
                         <div className="font-bold text-xs text-[#3484bf]">
-                          ৳ {formatCurrencyWithCommas(d.totalAmount || 0)}
+                          {formatCurrencyWithCommas(d.totalAmount || 0)}
                         </div>
                       </div>
 
