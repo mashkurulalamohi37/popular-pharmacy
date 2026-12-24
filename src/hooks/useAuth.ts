@@ -361,7 +361,7 @@ export function useAuth(): UseAuthReturn {
       return true;
     }
 
-    // Approved organization owners promoted to platform_admin — full pharmacy + super-admin menus
+    // Platform operators keep pharmacy admin access plus Super Admin menus
     if (role === "platform_admin") {
       if (required.includes("customer")) return false;
       return true;

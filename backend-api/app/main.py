@@ -6,34 +6,57 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
-import os
 import traceback
 from dotenv import load_dotenv
 
 from app.core.config import settings
 from app.core.logging import logger
+from app.core.production_guards import assert_production_config, is_production
 from app.api.v1.router import api_router
 
 load_dotenv()
+assert_production_config()
 
 logger.info("Starting Mediflow Pro API...")
 
+_docs_enabled = not is_production()
 app = FastAPI(
     title="Mediflow Pro API",
     version="1.0.0",
     description="Pharmaceutical POS System API",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
+    docs_url="/api/docs" if _docs_enabled else None,
+    redoc_url="/api/redoc" if _docs_enabled else None,
+    openapi_url="/api/openapi.json" if _docs_enabled else None,
 )
+
+def _cors_origins() -> list[str]:
+    origins = list(settings.CORS_ORIGINS)
+    for raw in str(settings.FRONTEND_URL or "").split(","):
+        origin = raw.strip()
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins
+
 
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Attach baseline browser security headers to every API response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 # Error Handlers
 @app.exception_handler(RequestValidationError)

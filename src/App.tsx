@@ -136,17 +136,9 @@ import DirectPurchaseOrderList from "./pages/DirectPurchaseOrderList";
 import DirectPurchaseOrderApprove from "./pages/DirectPurchaseOrderApprove";
 import ReceiveApprove from "./pages/ReceiveApprove";
 import ReceiveApprovePrint from "./pages/ReceiveApprovePrint";
-import EcommerceSettings from "./pages/EcommerceSettings";
-import EcommerceProducts from "./pages/EcommerceProducts";
-import EcommerceOrders from "./pages/EcommerceOrders";
-import EcommerceReviews from "./pages/EcommerceReviews";
-import EcommerceDeliveryExecutives from "./pages/EcommerceDeliveryExecutives";
-import EcommerceAnalytics from "./pages/EcommerceAnalytics";
-import EcommerceStore from "./pages/EcommerceStore";
 
 const queryClient = new QueryClient();
 
-console.log("📦 App component loading...");
 
 const App = () => {
   console.log("🎨 App component rendering...");
@@ -322,14 +314,8 @@ const App = () => {
                           <Route path="/platform/tenants" element={<ProtectedRoute requiredRoles={["platform_admin"]}><Navigate to="/platform/admin/companies" replace /></ProtectedRoute>} />
                           <Route path="/platform/tenants/legacy" element={<ProtectedRoute requiredRoles={["platform_admin"]}><PlatformTenants /></ProtectedRoute>} />
                           <Route path="/users" element={<ProtectedRoute requiredRoles={["admin"]}><UserManagement /></ProtectedRoute>} />
-                          {/* E-commerce routes */}
-                          <Route path="/ecommerce/settings" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceSettings /></ProtectedRoute>} />
-                          <Route path="/ecommerce/products" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceProducts /></ProtectedRoute>} />
-                          <Route path="/ecommerce/orders" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceOrders /></ProtectedRoute>} />
-                          <Route path="/ecommerce/reviews" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceReviews /></ProtectedRoute>} />
-                          <Route path="/ecommerce/delivery-executives" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceDeliveryExecutives /></ProtectedRoute>} />
-                          <Route path="/ecommerce/analytics" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceAnalytics /></ProtectedRoute>} />
-                          <Route path="/ecommerce/store" element={<ProtectedRoute requiredRoles={["admin"]}><EcommerceStore /></ProtectedRoute>} />
+                          {/* E-commerce UI is hidden until the Express API is mounted */}
+                          <Route path="/ecommerce/*" element={<Navigate to="/" replace />} />
                           {/* Catch-all */}
                           <Route path="*" element={<NotFound />} />
                         </Route>

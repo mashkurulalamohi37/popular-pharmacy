@@ -1,20 +1,17 @@
 name: mediflow-pro
 
 services:
-  # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
     container_name: mediflow_postgres
     environment:
-      POSTGRES_DB: ${DB_NAME:-mediflow}
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-    ports:
-      - "${DB_PORT:-15440}:5432"
+      POSTGRES_DB: ${DB_NAME:?DB_NAME is required}
+      POSTGRES_USER: ${DB_USER:?DB_USER is required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_data_prod:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -23,12 +20,9 @@ services:
     restart: unless-stopped
     command: postgres -c max_connections=200 -c shared_buffers=256MB
 
-  # Redis Cache
   redis:
     image: redis:7-alpine
     container_name: mediflow_redis
-    ports:
-      - "${REDIS_PORT:-6385}:6379"
     volumes:
       - redis_data_prod:/data
     healthcheck:
@@ -41,16 +35,12 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes
 
-  # MinIO Object Storage
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
     container_name: mediflow_minio
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin123}
-    ports:
-      - "${MINIO_PORT:-29000}:9000"
-      - "${MINIO_CONSOLE_PORT:-29001}:9001"
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY is required}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY is required}
     volumes:
       - minio_data_prod:/data
     command: server /data --console-address ":9001"
@@ -63,7 +53,6 @@ services:
       - mediflow-network-prod
     restart: unless-stopped
 
-  # Node / Express API
   backend:
     build:
       context: ./server
@@ -74,21 +63,23 @@ services:
       PORT: "3001"
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-mediflow}
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:?DB_NAME is required}
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_SSL: "false"
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
-      FRONTEND_URL: ${FRONTEND_URL:-http://118.179.223.42:9084}
+      FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL is required}
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin123}
-      MINIO_BUCKET: ${MINIO_BUCKET:-mediflow}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY is required}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY is required}
+      MINIO_BUCKET: ${MINIO_BUCKET:?MINIO_BUCKET is required}
       MINIO_USE_SSL: "false"
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:?BILLING_WEBHOOK_SECRET is required}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports:
       - "${BACKEND_PORT:-13002}:3001"
     depends_on:
@@ -96,6 +87,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_started
     networks:
       - mediflow-network-prod
     restart: unless-stopped
@@ -106,7 +99,6 @@ services:
       start_period: 60s
       retries: 5
 
-  # React Frontend (Nginx)
   frontend:
     build:
       context: .
@@ -117,7 +109,8 @@ services:
     ports:
       - "${FRONTEND_PORT:-9084}:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - mediflow-network-prod
     restart: unless-stopped

@@ -145,9 +145,9 @@ export const EnterprisePosHeader: React.FC<EnterprisePosHeaderProps> = ({
       {/* 1. Breadcrumb / Header Bar (Matching Video's deep blue banner) */}
       <div className="bg-[#3484bf] text-white px-4 py-2 flex items-center justify-between shadow-inner">
         <div className="flex items-center gap-2 text-sm font-semibold tracking-wide">
-          <span>Pharmacy</span>
+          <span>Store</span>
           <span className="text-blue-200">&gt;</span>
-          <span className="font-bold">Pharmacy POS</span>
+          <span className="font-bold">Store POS</span>
         </div>
         <div className="flex items-center gap-2.5 text-xs">
           {isOnline ? (

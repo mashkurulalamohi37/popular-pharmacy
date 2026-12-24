@@ -62,7 +62,7 @@ export function ReceiptDialog({ isOpen, onClose, receiptData }: ReceiptDialogPro
 
   const receiptCfg = parseReceiptSettings(tenant?.feature_flags);
   const extraCfg = parsePharmacyExtraSettings(tenant?.feature_flags);
-  const companyTitle = receiptCfg.headerTitle.trim() || tenant?.name?.trim() || "MediFlow Pharmacy";
+  const companyTitle = receiptCfg.headerTitle.trim() || tenant?.name?.trim() || "PulseFlow Pharmacy";
   const logoSrc = receiptCfg.showLogo ? resolveTenantLogoSrc(tenant?.logo_url) : null;
   const maxWidthPx =
     receiptCfg.paperSize === "58mm" ? "220px" : receiptCfg.paperSize === "a4" ? "700px" : "300px";

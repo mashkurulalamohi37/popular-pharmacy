@@ -438,7 +438,7 @@ export function Header({ title, subtitle }: HeaderProps) {
                     <Building2 className="h-4 w-4 text-primary/80" /> Organization
                   </span>
                   <span className="font-medium text-foreground truncate text-right">
-                    {tenant?.name || "MediFlow Pharmacy"}
+                    {tenant?.name || "PulseFlow Pharmacy"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-4 px-4 py-3">
@@ -446,7 +446,7 @@ export function Header({ title, subtitle }: HeaderProps) {
                     <MapPin className="h-4 w-4 text-primary/80" /> Active Branch
                   </span>
                   <span className="font-medium text-foreground truncate text-right">
-                    {selectedLocation?.name || "Main Pharmacy Store"}
+                    {selectedLocation?.name || "Main Store"}
                   </span>
                 </div>
               </div>

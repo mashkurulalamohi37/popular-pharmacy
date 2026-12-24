@@ -1,35 +1,37 @@
-FROM node:20-alpine
+FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Install curl for healthchecks
-RUN apk add --no-cache curl
-
-# Copy package files
 COPY package*.json ./
+RUN npm ci || npm install
 
-# Install all dependencies (including dev dependencies for building)
-RUN npm install
-
-# Copy application code
 COPY . .
-
-# Build TypeScript to JavaScript
 RUN npm run build
 
-# Remove dev dependencies to reduce image size
-RUN npm prune --production
+FROM node:20-alpine AS runner
 
-# Expose port
+WORKDIR /app
+
+RUN apk add --no-cache curl \
+  && addgroup -S -g 1001 nodejs \
+  && adduser -S -u 1001 -G nodejs nodejs
+
+COPY package*.json ./
+RUN npm ci --omit=dev || npm install --omit=dev
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/migrations ./migrations
+COPY --from=builder /app/bootstrap-database.mjs ./bootstrap-database.mjs
+COPY --from=builder /app/entrypoint.sh ./entrypoint.sh
+COPY --from=builder /app/supabase_migrations ./supabase_migrations
+
+RUN chmod +x ./entrypoint.sh && chown -R nodejs:nodejs /app
+
+USER nodejs
+
 EXPOSE 3001
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
   CMD curl -f http://localhost:3001/api/health || exit 1
 
-# Copy entrypoint script and make executable
-RUN chmod +x entrypoint.sh
-
-# Start application with auto-bootstrap
 ENTRYPOINT ["./entrypoint.sh"]
-

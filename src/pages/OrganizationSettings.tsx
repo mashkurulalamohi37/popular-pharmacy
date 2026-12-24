@@ -82,7 +82,7 @@ export default function OrganizationSettings() {
             ) : (
               <p className="text-sm text-muted-foreground rounded-md border p-3">
                 Only the organization owner (mother account) can change the company logo. Contact
-                your owner or use Settings → Pharmacy for store details.
+                your owner or use Settings → Store for store details.
               </p>
             )}
             <div className="space-y-2">

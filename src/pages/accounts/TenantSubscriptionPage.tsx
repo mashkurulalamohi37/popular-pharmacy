@@ -45,7 +45,7 @@ export default function TenantSubscriptionPage() {
           {tenant?.status === "pending_approval" && (
             <Card className="border-amber-500/40 bg-amber-500/10">
               <CardContent className="py-4 text-sm">
-                Your workspace is awaiting platform approval. Full pharmacy modules unlock after
+                Your workspace is awaiting platform approval. Full store modules unlock after
                 approval.
               </CardContent>
             </Card>

@@ -310,7 +310,7 @@ export default function UOMSetup() {
                   ) : (
                     <Sparkles className="mr-2 h-4 w-4" />
                   )}
-                  Load pharmacy default units (Pcs, Box, Bottle…)
+                  Load store default units (Pcs, Box, Bottle…)
                 </Button>
               )}
             </div>

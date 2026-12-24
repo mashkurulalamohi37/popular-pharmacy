@@ -2,7 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import { query, getClient } from '../config/database.js';
 import { authenticateWithTenant } from '../middleware/auth-with-tenant.js';
-import { getReqTenantId } from '../lib/tenant-scope.js';
+import { getReqTenantId, assertLocationInTenant } from '../lib/tenant-scope.js';
 import { getSafeErrorMessage } from '../lib/errors.js';
 import { executeRequisitionIssue, executeRequisitionReceive } from '../lib/requisition-issue-flow.js';
 
@@ -36,6 +36,25 @@ function legacyRequisitionUnavailable(): { error: string } {
     error:
       'Requisition schema is not installed. Run server migration 011_legacy_requisition_tables.sql',
   };
+}
+
+/** Requisition is visible only when both stores belong to the caller tenant. */
+async function assertRequisitionInTenant(
+  requisitionPkNo: number,
+  tenantId: string
+): Promise<boolean> {
+  const result = await query(
+    `SELECT 1
+     FROM public.edih_requisition_master r
+     INNER JOIN public.locations lf ON r.requisition_from_store_uuid = lf.id
+     INNER JOIN public.locations lt ON r.requisition_to_store_uuid = lt.id
+     WHERE r.requisition_pk_no = $1
+       AND lf.tenant_id = $2
+       AND lt.tenant_id = $2
+     LIMIT 1`,
+    [requisitionPkNo, tenantId]
+  );
+  return result.rows.length > 0;
 }
 
 function requisitionIssuesUnavailable(): { error: string } {
@@ -156,6 +175,11 @@ router.post('/', async (req, res) => {
   const storeErr = requisitionStoresMustDiffer(reqFrom, reqTo);
   if (storeErr) {
     return res.status(400).json({ error: storeErr });
+  }
+
+  const tenantId = getReqTenantId(req);
+  if (!(await assertLocationInTenant(String(reqFrom), tenantId)) || !(await assertLocationInTenant(String(reqTo), tenantId))) {
+    return res.status(400).json({ error: 'Requisition stores must belong to this organization' });
   }
 
   if (!(await hasLegacyRequisitionTables())) {
@@ -627,6 +651,10 @@ router.get('/:id/issue-data', async (req, res) => {
     if (Number.isNaN(requisitionPkNo)) {
       return res.status(400).json({ error: 'Invalid id' });
     }
+    const tenantId = getReqTenantId(req);
+    if (!(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
+    }
     const head = await query(
       `SELECT 
         r.requisition_pk_no as id,
@@ -739,9 +767,16 @@ router.post('/:id/issue', async (req, res) => {
     if (Number.isNaN(requisitionPkNo)) {
       return res.status(400).json({ error: 'Invalid id' });
     }
+    const tenantId = getReqTenantId(req);
+    if (!(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
+    }
     const { issue_date, issuing_location_id, lines } = req.body;
     if (!issuing_location_id) {
       return res.status(400).json({ error: 'issuing_location_id is required' });
+    }
+    if (!(await assertLocationInTenant(String(issuing_location_id), tenantId))) {
+      return res.status(400).json({ error: 'Issuing store must belong to this organization' });
     }
     if (!Array.isArray(lines) || lines.length === 0) {
       return res.status(400).json({ error: 'lines[] is required' });
@@ -785,6 +820,10 @@ router.get('/:id/receive-data', async (req, res) => {
     const requisitionPkNo = parseInt(req.params.id, 10);
     if (Number.isNaN(requisitionPkNo)) {
       return res.status(400).json({ error: 'Invalid id' });
+    }
+    const tenantId = getReqTenantId(req);
+    if (!(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
     }
     const head = await query(
       `SELECT 
@@ -886,9 +925,16 @@ router.post('/:id/receive', async (req, res) => {
     if (Number.isNaN(requisitionPkNo)) {
       return res.status(400).json({ error: 'Invalid id' });
     }
+    const tenantId = getReqTenantId(req);
+    if (!(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
+    }
     const { requesting_location_id, lines } = req.body;
     if (!requesting_location_id) {
       return res.status(400).json({ error: 'requesting_location_id is required' });
+    }
+    if (!(await assertLocationInTenant(String(requesting_location_id), tenantId))) {
+      return res.status(400).json({ error: 'Requesting store must belong to this organization' });
     }
     if (!Array.isArray(lines) || lines.length === 0) {
       return res.status(400).json({ error: 'lines[] is required' });
@@ -923,6 +969,10 @@ router.get('/:id', async (req, res) => {
 
     const { id } = req.params;
     const requisitionPkNo = parseInt(id);
+    const tenantId = getReqTenantId(req);
+    if (Number.isNaN(requisitionPkNo) || !(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
+    }
 
     const hasIssues = await hasRequisitionIssuesTable();
     const hasUserCols = await requisitionMasterHasAuthUserUuidColumns();
@@ -1033,6 +1083,11 @@ router.put('/:id', async (req, res) => {
     const requisitionPkNo = parseInt(id);
     const userId = req.user?.userId || null;
     const sessionId = req.headers['x-session-id'] || `session_${Date.now()}`;
+    const tenantId = getReqTenantId(req);
+
+    if (Number.isNaN(requisitionPkNo) || !(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
+    }
 
     // Check if requisition exists and is in draft status
     const checkResult = await query(
@@ -1050,6 +1105,9 @@ router.put('/:id', async (req, res) => {
 
     if (!date || !reqFrom || !reqTo) {
       return res.status(400).json({ error: 'Date, Req From, and Req To are required' });
+    }
+    if (!(await assertLocationInTenant(String(reqFrom), tenantId)) || !(await assertLocationInTenant(String(reqTo), tenantId))) {
+      return res.status(400).json({ error: 'Requisition stores must belong to this organization' });
     }
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -1134,6 +1192,10 @@ router.patch('/:id/status', async (req, res) => {
     const { status, issue_number, issue_date } = req.body;
     const requisitionPkNo = parseInt(id);
     const userId = req.user?.userId || null;
+    const tenantId = getReqTenantId(req);
+    if (Number.isNaN(requisitionPkNo) || !(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
+    }
 
     if (!status) {
       return res.status(400).json({ error: 'Status is required' });
@@ -1239,6 +1301,10 @@ router.delete('/:id', async (req, res) => {
     const requisitionPkNo = parseInt(id, 10);
     if (Number.isNaN(requisitionPkNo)) {
       return res.status(400).json({ error: 'Invalid id' });
+    }
+    const tenantId = getReqTenantId(req);
+    if (!(await assertRequisitionInTenant(requisitionPkNo, tenantId))) {
+      return res.status(404).json({ error: 'Requisition not found' });
     }
 
     const checkResult = await query(

@@ -7,6 +7,7 @@ import { buildSubscriptionSummary } from '../lib/subscription-summary.js';
 import { query } from '../config/database.js';
 import { getSafeErrorMessage } from '../lib/errors.js';
 import { processBillingWebhook } from '../lib/billing-webhooks.js';
+import { isBillingWebhookAuthorized } from '../lib/webhook-auth.js';
 import { writeAuditLog } from '../lib/audit-log.js';
 
 const router = express.Router();
@@ -105,6 +106,9 @@ router.get('/subscription', ...authenticateWithTenant, async (req, res) => {
  */
 router.post('/webhooks/stripe', async (req, res) => {
   try {
+    if (!isBillingWebhookAuthorized(req)) {
+      return res.status(401).json({ error: 'Invalid webhook signature' });
+    }
     const body = req.body as Record<string, unknown>;
     const eventType = String(body.type || body.event_type || 'unknown');
     const tenantId =
@@ -139,6 +143,9 @@ router.post('/webhooks/stripe', async (req, res) => {
 
 router.post('/webhooks/razorpay', async (req, res) => {
   try {
+    if (!isBillingWebhookAuthorized(req)) {
+      return res.status(401).json({ error: 'Invalid webhook signature' });
+    }
     const body = req.body as Record<string, unknown>;
     const eventType = String(body.event || 'unknown');
     const tenantId = (body.payload as { tenant_id?: string })?.tenant_id ?? null;

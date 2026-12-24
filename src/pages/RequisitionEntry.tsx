@@ -929,7 +929,7 @@ export default function RequisitionEntry() {
                 </Label>
                 <Input
                   id="template-name"
-                  placeholder="e.g., Daily Pharmacy Requisition"
+                  placeholder="e.g., Daily Store Requisition"
                   value={templateName}
                   onChange={(e) => setTemplateName(e.target.value)}
                   onKeyDown={(e) => {

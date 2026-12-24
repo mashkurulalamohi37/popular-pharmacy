@@ -89,7 +89,7 @@ export default function Settings() {
 
   const handleSavePharmacy = async () => {
     if (!pharmacyName.trim()) {
-      toast.error("Pharmacy name is required");
+      toast.error("Store name is required");
       return;
     }
     setSavingPharmacy(true);
@@ -106,7 +106,7 @@ export default function Settings() {
           drugLicense: drugLicense.trim(),
         },
       });
-      toast.success("Pharmacy settings saved");
+      toast.success("Store settings saved");
       setLogoDirty(false);
       await refreshTenant();
     } catch (err) {
@@ -149,7 +149,7 @@ export default function Settings() {
       toast.success(
         hospital.hospitalModeEnabled
           ? "Hospital & OPD integration enabled"
-          : "Standalone pharmacy mode saved (Hospital/OPD hidden)"
+          : "Standalone store mode saved (Hospital/OPD hidden)"
       );
       await refreshTenant();
     } catch (err) {
@@ -174,7 +174,7 @@ export default function Settings() {
 
   if (tenantLoading && !tenant) {
     return (
-      <MainLayout title="Settings" subtitle="Configure pharmacy and system preferences">
+      <MainLayout title="Settings" subtitle="Configure store and system preferences">
         <div className="flex items-center justify-center py-16 text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin mr-2" />
           Loading settings…
@@ -184,12 +184,12 @@ export default function Settings() {
   }
 
   return (
-    <MainLayout title="Settings" subtitle="Configure pharmacy and system preferences">
+    <MainLayout title="Settings" subtitle="Configure store and system preferences">
       <Tabs defaultValue="pharmacy" className="space-y-6">
         <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
           <TabsTrigger value="pharmacy" className="gap-2">
             <Building2 className="h-4 w-4" />
-            <span className="hidden sm:inline">Pharmacy</span>
+            <span className="hidden sm:inline">Store</span>
           </TabsTrigger>
           <TabsTrigger value="receipt" className="gap-2">
             <Receipt className="h-4 w-4" />
@@ -212,14 +212,14 @@ export default function Settings() {
         <TabsContent value="pharmacy">
           <Card>
             <CardHeader>
-              <CardTitle>Pharmacy Information</CardTitle>
+              <CardTitle>Store Information</CardTitle>
               <CardDescription>
                 Pre-filled from organization registration. Update details and your sign-in logo here.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <LogoUploadField
-                companyName={pharmacyName || "Pharmacy"}
+                companyName={pharmacyName || "Store"}
                 logoUrl={logoUrl}
                 onLogoChange={(url) => {
                   setLogoUrl(url);
@@ -230,7 +230,7 @@ export default function Settings() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="pharmacyName">Pharmacy Name</Label>
+                  <Label htmlFor="pharmacyName">Store Name</Label>
                   <Input
                     id="pharmacyName"
                     value={pharmacyName}
@@ -636,7 +636,7 @@ export default function Settings() {
                       />
                     )}
                     <p className="text-sm font-bold uppercase">
-                      {receipt.headerTitle.trim() || pharmacyName || "MediFlow Pharmacy"}
+                      {receipt.headerTitle.trim() || pharmacyName || "PulseFlow Pharmacy"}
                     </p>
                     {receipt.tagline && <p className="text-[10px] text-gray-600">{receipt.tagline}</p>}
                     {receipt.headerNote && <p className="text-[10px] text-gray-700">{receipt.headerNote}</p>}
@@ -685,7 +685,7 @@ export default function Settings() {
             <CardHeader>
               <CardTitle>Hospital &amp; OPD Integration</CardTitle>
               <CardDescription>
-                By default this workspace runs as a standalone pharmacy. Enable hospital integration only if your pharmacy is connected to a hospital or clinic.
+                By default this workspace runs as a standalone store. Enable hospital integration only if your store is connected to a hospital or clinic.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">

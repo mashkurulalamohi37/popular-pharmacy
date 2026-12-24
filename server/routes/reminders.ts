@@ -1,10 +1,22 @@
 import express from 'express';
 import { query, getClient } from '../config/database.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { authenticateWithTenant } from '../middleware/auth-with-tenant.js';
 import { getSafeErrorMessage } from '../lib/errors.js';
 import { getCustomerIdForUser } from '../lib/customer-auth.js';
+import {
+  getReqTenantId,
+  assertCustomerInTenant,
+  assertMedicineInTenant,
+} from '../lib/tenant-scope.js';
 
 const router = express.Router();
+
+function parseUpcomingDays(raw: unknown): number {
+  const parsed = Number.parseInt(String(raw ?? '7'), 10);
+  if (!Number.isFinite(parsed)) return 7;
+  return Math.min(90, Math.max(1, parsed));
+}
 
 async function resolveCallerRole(userId: string): Promise<string> {
   const roleResult = await query(
@@ -16,15 +28,20 @@ async function resolveCallerRole(userId: string): Promise<string> {
 }
 
 // Analyze purchase patterns for a customer
-router.post('/patterns/analyze', authenticateToken, async (req, res) => {
+router.post('/patterns/analyze', ...authenticateWithTenant, async (req, res) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const { customer_id, medicine_id } = req.body;
+    const tenantId = getReqTenantId(req);
 
     if (!customer_id || !medicine_id) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'customer_id and medicine_id are required' });
+    }
+    if (!(await assertCustomerInTenant(String(customer_id), tenantId)) || !(await assertMedicineInTenant(String(medicine_id), tenantId))) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Customer or medicine not found' });
     }
 
     // Get purchase history for this customer and medicine
@@ -38,8 +55,9 @@ router.post('/patterns/analyze', authenticateToken, async (req, res) => {
       WHERE s.customer_id = $1 
         AND si.medicine_id = $2 
         AND s.status = 'completed'
+        AND s.tenant_id = $3
       ORDER BY s.created_at ASC
-    `, [customer_id, medicine_id]);
+    `, [customer_id, medicine_id, tenantId]);
 
     if (historyResult.rows.length < 2) {
       await client.query('ROLLBACK');
@@ -135,10 +153,11 @@ router.post('/patterns/analyze', authenticateToken, async (req, res) => {
 });
 
 // Backfill purchase history summary from existing sales data
-router.post('/history/backfill', authenticateToken, async (req, res) => {
+router.post('/history/backfill', ...authenticateWithTenant, async (req, res) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    const tenantId = getReqTenantId(req);
     
     console.log('Starting purchase history backfill...');
     
@@ -152,10 +171,12 @@ router.post('/history/backfill', authenticateToken, async (req, res) => {
         si.quantity
       FROM public.sales s
       JOIN public.sale_items si ON s.id = si.sale_id
+      JOIN public.customers c ON c.id = s.customer_id
       WHERE s.customer_id IS NOT NULL
         AND s.status = 'completed'
+        AND c.tenant_id = $1
       ORDER BY s.customer_id, si.medicine_id, s.created_at ASC
-    `);
+    `, [tenantId]);
 
     console.log(`Found ${salesResult.rows.length} sale items to process`);
 
@@ -275,10 +296,11 @@ router.post('/history/backfill', authenticateToken, async (req, res) => {
 });
 
 // Analyze patterns for all customers (batch job)
-router.post('/patterns/analyze-all', authenticateToken, async (req, res) => {
+router.post('/patterns/analyze-all', ...authenticateWithTenant, async (req, res) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    const tenantId = getReqTenantId(req);
     
     // First ensure purchase history summary is populated
     console.log('Checking purchase history summary...');
@@ -295,10 +317,12 @@ router.post('/patterns/analyze-all', authenticateToken, async (req, res) => {
 
     // Get all customers with at least 2 purchases of the same medicine
     const customersResult = await client.query(`
-      SELECT DISTINCT customer_id, medicine_id
-      FROM public.customer_purchase_history_summary
-      WHERE total_purchases >= 2
-    `);
+      SELECT DISTINCT h.customer_id, h.medicine_id
+      FROM public.customer_purchase_history_summary h
+      JOIN public.customers c ON c.id = h.customer_id
+      WHERE h.total_purchases >= 2
+        AND c.tenant_id = $1
+    `, [tenantId]);
 
     console.log(`Found ${customersResult.rows.length} customer-medicine pairs to analyze`);
 
@@ -318,8 +342,9 @@ router.post('/patterns/analyze-all', authenticateToken, async (req, res) => {
           WHERE s.customer_id = $1 
             AND si.medicine_id = $2 
             AND s.status = 'completed'
+            AND s.tenant_id = $3
           ORDER BY s.created_at ASC
-        `, [row.customer_id, row.medicine_id]);
+        `, [row.customer_id, row.medicine_id, tenantId]);
 
         if (historyResult.rows.length < 2) continue;
 
@@ -410,9 +435,13 @@ router.post('/patterns/analyze-all', authenticateToken, async (req, res) => {
 });
 
 // Get patterns for a customer
-router.get('/patterns/customer/:customer_id', authenticateToken, async (req, res) => {
+router.get('/patterns/customer/:customer_id', ...authenticateWithTenant, async (req, res) => {
   try {
     const { customer_id } = req.params;
+    const tenantId = getReqTenantId(req);
+    if (!(await assertCustomerInTenant(customer_id, tenantId))) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
     const result = await query(`
       SELECT 
         p.*,
@@ -423,9 +452,9 @@ router.get('/patterns/customer/:customer_id', authenticateToken, async (req, res
       FROM public.customer_purchase_patterns p
       JOIN public.medicines m ON p.medicine_id = m.id
       JOIN public.customers c ON p.customer_id = c.id
-      WHERE p.customer_id = $1 AND p.is_active = TRUE
+      WHERE p.customer_id = $1 AND p.is_active = TRUE AND c.tenant_id = $2
       ORDER BY p.expected_next_purchase_date ASC
-    `, [customer_id]);
+    `, [customer_id, tenantId]);
     res.json(result.rows);
   } catch (error) {
     console.error('Get customer patterns error:', error);
@@ -434,8 +463,9 @@ router.get('/patterns/customer/:customer_id', authenticateToken, async (req, res
 });
 
 // Get all patterns
-router.get('/patterns', authenticateToken, async (req, res) => {
+router.get('/patterns', ...authenticateWithTenant, async (req, res) => {
   try {
+    const tenantId = getReqTenantId(req);
     const result = await query(`
       SELECT 
         p.*,
@@ -447,9 +477,9 @@ router.get('/patterns', authenticateToken, async (req, res) => {
       FROM public.customer_purchase_patterns p
       JOIN public.medicines m ON p.medicine_id = m.id
       JOIN public.customers c ON p.customer_id = c.id
-      WHERE p.is_active = TRUE
+      WHERE p.is_active = TRUE AND c.tenant_id = $1
       ORDER BY p.expected_next_purchase_date ASC
-    `);
+    `, [tenantId]);
     res.json(result.rows);
   } catch (error) {
     console.error('Get patterns error:', error);
@@ -458,10 +488,11 @@ router.get('/patterns', authenticateToken, async (req, res) => {
 });
 
 // Create or update reminder schedule
-router.post('/schedules', authenticateToken, async (req, res) => {
+router.post('/schedules', ...authenticateWithTenant, async (req, res) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    const tenantId = getReqTenantId(req);
     const { 
       pattern_id, 
       customer_id, 
@@ -475,6 +506,28 @@ router.post('/schedules', authenticateToken, async (req, res) => {
     if (!pattern_id && (!customer_id || !medicine_id)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'pattern_id or (customer_id and medicine_id) required' });
+    }
+    if (customer_id && !(await assertCustomerInTenant(String(customer_id), tenantId))) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+    if (medicine_id && !(await assertMedicineInTenant(String(medicine_id), tenantId))) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Medicine not found' });
+    }
+    if (pattern_id) {
+      const patternOwner = await client.query(
+        `SELECT p.id
+         FROM public.customer_purchase_patterns p
+         JOIN public.customers c ON c.id = p.customer_id
+         WHERE p.id = $1 AND c.tenant_id = $2
+         LIMIT 1`,
+        [pattern_id, tenantId]
+      );
+      if (patternOwner.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Pattern not found' });
+      }
     }
 
     let finalPatternId = pattern_id;
@@ -560,9 +613,10 @@ router.post('/schedules', authenticateToken, async (req, res) => {
 });
 
 // Get reminder schedules
-router.get('/schedules', authenticateToken, async (req, res) => {
+router.get('/schedules', ...authenticateWithTenant, async (req, res) => {
   try {
     const { customer_id, status } = req.query;
+    const tenantId = getReqTenantId(req);
     let queryStr = `
       SELECT 
         s.*,
@@ -578,8 +632,9 @@ router.get('/schedules', authenticateToken, async (req, res) => {
       JOIN public.medicines m ON s.medicine_id = m.id
       JOIN public.customers c ON s.customer_id = c.id
       WHERE s.is_active = TRUE
+        AND c.tenant_id = $1
     `;
-    const params: any[] = [];
+    const params: any[] = [tenantId];
     
     if (customer_id) {
       params.push(customer_id);
@@ -603,9 +658,10 @@ router.get('/schedules', authenticateToken, async (req, res) => {
 });
 
 // Get upcoming reminders
-router.get('/schedules/upcoming', authenticateToken, async (req, res) => {
+router.get('/schedules/upcoming', ...authenticateWithTenant, async (req, res) => {
   try {
-    const { days = 7 } = req.query;
+    const tenantId = getReqTenantId(req);
+    const days = parseUpcomingDays(req.query.days);
     const result = await query(`
       SELECT 
         s.*,
@@ -620,10 +676,11 @@ router.get('/schedules/upcoming', authenticateToken, async (req, res) => {
       JOIN public.medicines m ON s.medicine_id = m.id
       JOIN public.customers c ON s.customer_id = c.id
       WHERE s.is_active = TRUE
+        AND c.tenant_id = $1
         AND s.next_reminder_at >= NOW()
-        AND s.next_reminder_at <= NOW() + INTERVAL '${days} days'
+        AND s.next_reminder_at <= NOW() + ($2::int * INTERVAL '1 day')
       ORDER BY s.next_reminder_at ASC
-    `);
+    `, [tenantId, days]);
     res.json(result.rows);
   } catch (error) {
     console.error('Get upcoming reminders error:', error);
@@ -632,11 +689,24 @@ router.get('/schedules/upcoming', authenticateToken, async (req, res) => {
 });
 
 // Update reminder schedule
-router.patch('/schedules/:id', authenticateToken, async (req, res) => {
+router.patch('/schedules/:id', ...authenticateWithTenant, async (req, res) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const { id } = req.params;
+    const tenantId = getReqTenantId(req);
+    const owned = await client.query(
+      `SELECT s.id
+       FROM public.customer_reminder_schedules s
+       JOIN public.customers c ON c.id = s.customer_id
+       WHERE s.id = $1 AND c.tenant_id = $2
+       LIMIT 1`,
+      [id, tenantId]
+    );
+    if (owned.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Schedule not found' });
+    }
     const { 
       reminder_type, 
       days_before, 
@@ -697,10 +767,20 @@ router.patch('/schedules/:id', authenticateToken, async (req, res) => {
 });
 
 // Delete reminder schedule
-router.delete('/schedules/:id', authenticateToken, async (req, res) => {
+router.delete('/schedules/:id', ...authenticateWithTenant, async (req, res) => {
   try {
     const { id } = req.params;
-    await query('DELETE FROM public.customer_reminder_schedules WHERE id = $1', [id]);
+    const tenantId = getReqTenantId(req);
+    const result = await query(
+      `DELETE FROM public.customer_reminder_schedules s
+       USING public.customers c
+       WHERE s.id = $1 AND c.id = s.customer_id AND c.tenant_id = $2
+       RETURNING s.id`,
+      [id, tenantId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Schedule not found' });
+    }
     res.json({ success: true });
   } catch (error) {
     console.error('Delete schedule error:', error);
@@ -709,11 +789,12 @@ router.delete('/schedules/:id', authenticateToken, async (req, res) => {
 });
 
 // Send reminder (manual trigger)
-router.post('/schedules/:id/send', authenticateToken, async (req, res) => {
+router.post('/schedules/:id/send', ...authenticateWithTenant, async (req, res) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const { id } = req.params;
+    const tenantId = getReqTenantId(req);
     
     // Get schedule with customer and medicine info
     const scheduleResult = await client.query(`
@@ -726,8 +807,8 @@ router.post('/schedules/:id/send', authenticateToken, async (req, res) => {
       FROM public.customer_reminder_schedules s
       JOIN public.customers c ON s.customer_id = c.id
       JOIN public.medicines m ON s.medicine_id = m.id
-      WHERE s.id = $1
-    `, [id]);
+      WHERE s.id = $1 AND c.tenant_id = $2
+    `, [id, tenantId]);
 
     if (scheduleResult.rows.length === 0) {
       await client.query('ROLLBACK');
@@ -889,14 +970,19 @@ router.patch('/notifications/:id/read', authenticateToken, async (req, res) => {
       return res.status(403).json({ error: 'Admin access required' });
     }
 
+    const tenantId = req.tenantId;
+    if (!tenantId) {
+      return res.status(403).json({ error: 'Organization context required' });
+    }
     const result = await query(
       `
-      UPDATE public.customer_reminder_notifications
-      SET read_at = COALESCE(read_at, NOW())
-      WHERE id = $1
-      RETURNING *
+      UPDATE public.customer_reminder_notifications n
+      SET read_at = COALESCE(n.read_at, NOW())
+      FROM public.customers c
+      WHERE n.id = $1 AND c.id = n.customer_id AND c.tenant_id = $2
+      RETURNING n.*
     `,
-      [id]
+      [id, tenantId]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Notification not found' });
@@ -909,9 +995,10 @@ router.patch('/notifications/:id/read', authenticateToken, async (req, res) => {
 });
 
 // Get notification history
-router.get('/notifications', authenticateToken, async (req, res) => {
+router.get('/notifications', ...authenticateWithTenant, async (req, res) => {
   try {
     const { customer_id, status, limit = 50 } = req.query;
+    const tenantId = getReqTenantId(req);
     let queryStr = `
       SELECT 
         n.*,
@@ -922,10 +1009,10 @@ router.get('/notifications', authenticateToken, async (req, res) => {
       JOIN public.customers c ON n.customer_id = c.id
       JOIN public.medicines m ON n.medicine_id = m.id
       JOIN public.customer_reminder_schedules s ON n.schedule_id = s.id
-      WHERE 1=1
+      WHERE c.tenant_id = $1
     `;
-    const params: any[] = [];
-    let paramCount = 1;
+    const params: any[] = [tenantId];
+    let paramCount = 2;
 
     if (customer_id) {
       params.push(customer_id);
@@ -948,9 +1035,13 @@ router.get('/notifications', authenticateToken, async (req, res) => {
 });
 
 // Get customer suggested items
-router.get('/suggestions/:customer_id', authenticateToken, async (req, res) => {
+router.get('/suggestions/:customer_id', ...authenticateWithTenant, async (req, res) => {
   try {
     const { customer_id } = req.params;
+    const tenantId = getReqTenantId(req);
+    if (!(await assertCustomerInTenant(customer_id, tenantId))) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
     const result = await query(`
       SELECT 
         si.*,

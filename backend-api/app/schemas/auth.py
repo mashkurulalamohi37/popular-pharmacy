@@ -9,7 +9,7 @@ import uuid
 class UserSignup(BaseModel):
     """User signup request"""
     email: EmailStr
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=8)
     display_name: Optional[str] = None
 
 class UserLogin(BaseModel):

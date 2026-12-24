@@ -256,7 +256,7 @@ export default function RequisitionIssueDemandSummaryPrint() {
 
       <div className="print-footer hidden print:flex">
         <span>{printedAt}</span>
-        <span>Pulse Pharma - Pharmacy Management System</span>
+        <span>PulseFlow Pharmacy - Store Management System</span>
       </div>
     </>
   );

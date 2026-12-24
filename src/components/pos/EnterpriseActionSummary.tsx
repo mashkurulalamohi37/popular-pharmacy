@@ -382,7 +382,7 @@ export const EnterpriseActionSummary: React.FC<EnterpriseActionSummaryProps> = (
           <DialogHeader className="p-3 bg-[#3484bf] text-white">
             <DialogTitle className="text-sm font-semibold flex items-center gap-2">
               <List className="w-4 h-4" />
-              Recent Pharmacy Sales Invoices
+              Recent Store Sales Invoices
             </DialogTitle>
           </DialogHeader>
 

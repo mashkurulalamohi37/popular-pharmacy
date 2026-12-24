@@ -62,7 +62,7 @@ export default function CustomerNotificationsPage() {
   return (
     <CustomerLayout
       title="My reminders"
-      subtitle="Purchase reminders from your pharmacy"
+      subtitle="Purchase reminders from your store"
     >
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -94,7 +94,7 @@ export default function CustomerNotificationsPage() {
               <Pill className="mx-auto mb-3 h-10 w-10 opacity-40" />
               <p>No reminders yet.</p>
               <p className="text-sm mt-1">
-                When your pharmacy schedules a refill reminder, it will appear here.
+                When your store schedules a refill reminder, it will appear here.
               </p>
             </div>
           ) : (

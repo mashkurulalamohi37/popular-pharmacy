@@ -76,7 +76,7 @@ export default function OrganizationChoosePlanPage() {
   return (
     <MainLayout
       title="Choose your package"
-      subtitle="Select a plan for your pharmacy — a platform admin will review and activate your workspace"
+      subtitle="Select a plan for your store — a platform admin will review and activate your workspace"
     >
       <div className="max-w-6xl mx-auto space-y-6">
         {tenant?.company_code ? (
@@ -127,7 +127,7 @@ export default function OrganizationChoosePlanPage() {
             <AlertDialogTitle>Request under review</AlertDialogTitle>
             <AlertDialogDescription>
               Your package selection has been sent to the platform administrator. You will get full
-              access to POS, inventory, master data, and reports once your pharmacy is approved.
+              access to POS, inventory, master data, and reports once your store is approved.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

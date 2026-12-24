@@ -43,7 +43,7 @@ async function issueAuthResponse(
     throw new Error('JWT_SECRET environment variable is required');
   }
 
-  const normalizedRole = typeof role === 'string' ? role.toLowerCase() : 'cashier';
+  let normalizedRole = typeof role === 'string' ? role.toLowerCase() : 'cashier';
   const tenants = normalizedRole === 'customer' ? [] : await listTenantsForUser(user.id);
 
   let tenantId = ctx.tenantId ?? null;
@@ -58,6 +58,17 @@ async function issueAuthResponse(
         membershipId = m.membershipId;
         tenantRole = m.member_role;
       }
+    }
+  }
+
+  if (tenantId && tenantRole === 'owner') {
+    const { promoteTenantOwnerToPlatformAdmin } = await import(
+      '../lib/activate-approved-owner.js'
+    );
+    await promoteTenantOwnerToPlatformAdmin(tenantId);
+    const { isDefaultPlatformOperatorEmail } = await import('../lib/platform-operator.js');
+    if (normalizedRole === 'platform_admin' && !isDefaultPlatformOperatorEmail(user.email)) {
+      normalizedRole = 'admin';
     }
   }
 
@@ -161,8 +172,8 @@ router.post('/signup', async (req, res) => {
     }
 
     // Password validation
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
     }
 
     // Check if user exists
@@ -241,12 +252,11 @@ router.post(['/signin', '/login'], signInRateLimiter, async (req, res) => {
     const email = emailField || identifier;
     const workspace = String(companyCodeField || company_code || workspaceCode || '').trim();
 
-    // Debug logging
-    console.log('=== SIGNIN ATTEMPT ===');
-    console.log('Email received:', email);
-    console.log('Password received:', password ? `[${password.length} chars]` : 'missing');
-    console.log('Email type:', typeof email);
-    console.log('Password type:', typeof password);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('=== SIGNIN ATTEMPT ===');
+      console.log('Email received:', email);
+      console.log('Password received:', password ? `[${password.length} chars]` : 'missing');
+    }
 
     // Validate input
     if (!email || !password) {
@@ -547,17 +557,17 @@ router.get('/me', authenticateToken, async (req, res) => {
     }
 
     const tenantStatus = tenant?.status ? String(tenant.status) : null;
-    if (
-      tenantId &&
-      tenantStatus === 'active' &&
-      tenantRole === 'owner' &&
-      roleNormalized !== 'platform_admin'
-    ) {
+    if (tenantId && tenantStatus === 'active' && tenantRole === 'owner') {
       const { promoteTenantOwnerToPlatformAdmin } = await import(
         '../lib/activate-approved-owner.js'
       );
       await promoteTenantOwnerToPlatformAdmin(tenantId);
-      roleNormalized = 'platform_admin';
+      if (roleNormalized === 'platform_admin') {
+        const email = String((req.user as { email?: string })?.email || '').toLowerCase();
+        if (email !== 'admin@mediflow.com') {
+          roleNormalized = 'admin';
+        }
+      }
     }
 
     let membershipStatus: string | null = null;
@@ -759,8 +769,8 @@ router.post('/customer/signup', async (req, res) => {
     if (!emailRegex.test(email)) {
       return res.status(400).json({ error: 'Invalid email format' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
     }
 
     const normalizedEmail = email.toLowerCase().trim();

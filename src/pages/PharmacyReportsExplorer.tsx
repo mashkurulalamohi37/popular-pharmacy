@@ -107,7 +107,7 @@ export default function PharmacyReportsExplorer() {
   });
 
   const handlePrint = () => {
-    const companyName = tenant?.name?.trim() || "MediFlow Pharmacy";
+    const companyName = tenant?.name?.trim() || "PulseFlow Pharmacy";
     const reportTitle = activeReport?.name || selectedReportId;
     const rows = data?.items || [];
     const summaryEntries = data?.summary ? Object.entries(data.summary) : [];
@@ -192,7 +192,7 @@ export default function PharmacyReportsExplorer() {
           ${summaryHtml}
           ${tableHtml}
           <div class="footer">
-            <span>${companyName} — Multi-Tenant Pharmacy ERP</span>
+            <span>${companyName} — Multi-Tenant Store ERP</span>
             <span>Total Records: ${rows.length}</span>
           </div>
         </body>
@@ -224,8 +224,8 @@ export default function PharmacyReportsExplorer() {
 
   return (
     <MainLayout
-      title="Pharmacy Reports"
-      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Pharmacy & Inventory Reports`}
+      title="Store Reports"
+      subtitle={`${tenant?.name || "PulseFlow Pharmacy"} (${activeBranchName}) Store & Inventory Reports`}
     >
       <div className="flex flex-col lg:flex-row gap-3 pb-8">
         {/* Left Pane: Searchable Reports Menu */}
@@ -339,8 +339,8 @@ export default function PharmacyReportsExplorer() {
                     className="w-full h-8 px-2 text-xs bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-[#3484bf]"
                   >
                     <option value="Medicine Store BGHD">Medicine Store BGHD</option>
-                    <option value="Main Pharmacy Outlet">Main Pharmacy Outlet</option>
-                    <option value="Emergency Pharmacy Store">Emergency Pharmacy Store</option>
+                    <option value="Main Pharmacy Outlet">Main Store Outlet</option>
+                    <option value="Emergency Pharmacy Store">Emergency Store</option>
                   </select>
                 </div>
               </div>

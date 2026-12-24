@@ -123,7 +123,7 @@ export default function StoreSupplierDiscountSetup() {
   return (
     <MainLayout
       title="Store Wise Supplier Discount Setup"
-      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Supplier Discount Matrix`}
+      subtitle={`${tenant?.name || "PulseFlow Pharmacy"} (${activeBranchName}) Supplier Discount Matrix`}
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}

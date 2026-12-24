@@ -11,7 +11,7 @@ export function resolveAppRoleForUi(
 
   const tr = String(tenantRole || "").toLowerCase().trim();
   const ts = String(tenantStatus || "").toLowerCase().trim();
-  if (ts === "active" && tr === "owner") return "platform_admin";
+  if (ts === "active" && tr === "owner") return "admin";
 
   if (tr === "platform_admin") return "platform_admin";
   if (tr === "customer") return "customer";

@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-mediflow}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     ports:
       - "127.0.0.1:5443:5432"
     volumes:
@@ -35,12 +35,12 @@ services:
       DB_PORT: "5432"
       DB_NAME: ${DB_NAME:-mediflow}
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_SSL: "false"
-      JWT_SECRET: ${JWT_SECRET:-popular-pharmacy-prod-secret-2026}
-      FRONTEND_URL: http://118.179.223.42:3019
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      FRONTEND_URL: ${FRONTEND_URL:-http://118.179.223.42:3019,https://118.179.223.42:3443}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@mediflow.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       MIGRATIONS_ROOT: /app/db_migrations
       MEDIDATA_ENABLED: "true"
       MEDIDATA_API_URL: ${MEDIDATA_API_URL:-http://103.168.140.89:9086/api/v1}
@@ -50,7 +50,7 @@ services:
       - ./server/migrations:/app/db_migrations/server:ro
       - ./supabase/migrations:/app/db_migrations/supabase:ro
     ports:
-      - "0.0.0.0:9102:3001"
+      - "127.0.0.1:9102:3001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -71,10 +71,12 @@ services:
       args:
         VITE_API_URL: /api
     container_name: popular-pharmacy-frontend
-    volumes:
-      - ./nginx.server.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "0.0.0.0:3019:80"
+      - "0.0.0.0:3443:443"
+    volumes:
+      - ./nginx.server.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
     depends_on:
       - backend
     networks:

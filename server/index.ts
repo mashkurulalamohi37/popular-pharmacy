@@ -37,11 +37,13 @@ if (missingVars.length > 0) {
 
 // Handle unhandled promise rejections - log but don't crash
 process.on('unhandledRejection', (reason, promise) => {
-  console.error('⚠️ Unhandled Rejection (server will continue):', reason);
+  console.error('⚠️ Unhandled Rejection:', reason);
   if (reason instanceof Error) {
     console.error('Error stack:', reason.stack);
   }
-  // Don't exit - log and continue
+  if (process.env.NODE_ENV === 'production') {
+    process.exit(1);
+  }
 });
 
 // Handle uncaught exceptions - only exit for critical errors
@@ -54,7 +56,10 @@ process.on('uncaughtException', (error) => {
     console.error('Port already in use - exiting');
     process.exit(1);
   }
-  // For other errors, log but don't exit to keep server running
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Exiting after uncaught exception in production');
+    process.exit(1);
+  }
   console.error('⚠️ Server will continue running despite the error above');
 });
 
@@ -83,9 +88,21 @@ import medexCatalogRoutes from './routes/medex-catalog.js';
 import { startReminderScheduler } from './lib/reminder-scheduler.js';
 import redis from './lib/redis.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { assertProductionConfig } from './lib/production-guards.js';
+
+assertProductionConfig();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 // Nginx / Docker sets X-Forwarded-For. Required so express-rate-limit does not 500.
 app.set('trust proxy', 1);
@@ -262,7 +279,7 @@ app.get('/api/health', async (req, res) => {
       redis: redisStatus,
       database: dbStatus,
     };
-    if (dbError) {
+    if (dbError && process.env.NODE_ENV !== 'production') {
       services.databaseError = dbError;
     }
     
@@ -272,17 +289,26 @@ app.get('/api/health', async (req, res) => {
       services
     });
   } catch (error) {
-    res.status(503).json({ 
-      status: 'unhealthy', 
+    res.status(503).json({
+      status: 'unhealthy',
       timestamp: new Date().toISOString(),
-      error: error instanceof Error ? error.message : String(error)
+      ...(process.env.NODE_ENV === 'production'
+        ? {}
+        : { error: error instanceof Error ? error.message : String(error) }),
     });
   }
 });
 
-// Metrics endpoint for Prometheus
+// Metrics endpoint for Prometheus. Hidden in production unless METRICS_TOKEN is set.
 app.get('/api/metrics', async (req, res) => {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      const expected = String(process.env.METRICS_TOKEN || '').trim();
+      const provided = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+      if (!expected || provided !== expected) {
+        return res.status(404).json({ error: 'Not Found' });
+      }
+    }
     const metrics = {
       uptime: process.uptime(),
       memory: process.memoryUsage(),

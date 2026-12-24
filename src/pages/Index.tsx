@@ -179,7 +179,7 @@ export default function Index() {
       { store: "PMC-1 Shyamoli (Unit 2)", percentage: 17.9, amount: 108300 },
       { store: "PMC Kushtia", percentage: 10.5, amount: 63500 },
       { store: "PMC Khulna-1", percentage: 10.0, amount: 60500 },
-      { store: "Main Pharmacy Store", percentage: 8.5, amount: 51400 },
+      { store: "Main Store", percentage: 8.5, amount: 51400 },
       { store: "PMC Barishal Main", percentage: 14.6, amount: 88300 },
       { store: "PMC Bogura Unit", percentage: 10.0, amount: 60500 },
     ];
@@ -346,15 +346,15 @@ export default function Index() {
 
   return (
     <MainLayout
-      title="Pharmacy Dashboard"
-      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Pharmacy Management`}
+      title="Store Dashboard"
+      subtitle={`${tenant?.name || "PulseFlow Pharmacy"} (${activeBranchName}) Store Management`}
     >
       <div className="space-y-3 pb-8">
-        {/* Top Header Pill Switcher: Prescription vs Pharmacy */}
+        {/* Top Header Pill Switcher: Prescription vs Store */}
         <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
           <div className="flex items-center gap-2">
             <span className="text-lg font-bold text-slate-800 tracking-tight">
-              Pharmacy Dashboard
+              Store Dashboard
             </span>
           </div>
 
@@ -385,7 +385,7 @@ export default function Index() {
               }`}
             >
               <Pill className="h-3.5 w-3.5 text-orange-500" />
-              Pharmacy
+              Store
             </button>
           </div>
         </div>
@@ -450,8 +450,8 @@ export default function Index() {
               >
                 <option value="All">All</option>
                 <option value="Medicine Store BGHD">Medicine Store BGHD</option>
-                <option value="Main Pharmacy Outlet">Main Pharmacy Outlet</option>
-                <option value="Emergency Pharmacy Store">Emergency Pharmacy Store</option>
+                <option value="Main Pharmacy Outlet">Main Store Outlet</option>
+                <option value="Emergency Pharmacy Store">Emergency Store</option>
               </select>
             </div>
 
@@ -649,7 +649,7 @@ export default function Index() {
               </h2>
             </div>
             <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-              Pharmacy Analytics
+              Store Analytics
             </span>
           </div>
 
@@ -1137,7 +1137,7 @@ export default function Index() {
               {fullscreenCard === "supplierSales" && (
                 <div className="space-y-4">
                   <div className="text-xs font-semibold text-slate-500">
-                    High-volume distribution ranking of Top 10 hospital pharmacy suppliers.
+                    High-volume distribution ranking of Top 10 hospital store suppliers.
                   </div>
                   <table className="w-full text-left text-xs border border-slate-200">
                     <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
@@ -1456,7 +1456,7 @@ export default function Index() {
             {/* Quick Actions Panel */}
             <div className="bg-white border border-slate-200 rounded-md shadow-2xs p-3">
               <div className="text-xs font-bold text-slate-800 mb-2.5 pb-1 border-b border-slate-100 flex items-center justify-between">
-                <span>Quick Pharmacy Operations</span>
+                <span>Quick Store Operations</span>
                 <span className="text-[10px] text-slate-400 font-normal">Hotkeys</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -1563,10 +1563,10 @@ export default function Index() {
         {/* Pharmacy ERP Footer Accent Strip */}
         <div className="pt-4 border-t-2 border-primary flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 font-medium">
           <div>
-            © 2026 {tenant?.name || "MediFlow Pharmacy"} ({activeBranchName})
+            © 2026 {tenant?.name || "PulseFlow Pharmacy"} ({activeBranchName})
           </div>
           <div className="flex items-center gap-2 mt-1 sm:mt-0 font-semibold text-slate-700">
-            <span>Multi-Tenant Pharmacy ERP</span>
+            <span>Multi-Tenant Store ERP</span>
             <span>•</span>
             <span className="text-primary">v2.6.4</span>
           </div>

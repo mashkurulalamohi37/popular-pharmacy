@@ -214,11 +214,20 @@ router.post(
   }
 );
 
-router.get('/roles', authenticateToken, async (req, res) => {
+router.get('/roles', ...authenticateWithTenant, async (req, res) => {
   try {
+    if (!(await requireAdmin(req, res))) return;
+    const tenantId = req.tenantId;
+    if (!tenantId) {
+      return res.status(403).json({ error: 'Organization context required' });
+    }
     const result = await query(
-      'SELECT * FROM public.user_roles ORDER BY created_at DESC',
-      []
+      `SELECT ur.*
+       FROM public.user_roles ur
+       INNER JOIN public.tenant_members tm ON tm.user_id = ur.user_id
+       WHERE tm.tenant_id = $1
+       ORDER BY ur.created_at DESC`,
+      [tenantId]
     );
     res.json(result.rows);
   } catch (error) {
@@ -255,8 +264,8 @@ router.post('/', ...authenticateWithTenant, async (req, res) => {
     if (!emailRegex.test(email)) {
       return res.status(400).json({ error: 'Invalid email format' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
     }
 
     const allowed = ['admin', 'pharmacist', 'cashier', 'customer'];

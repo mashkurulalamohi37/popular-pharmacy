@@ -16,7 +16,8 @@ import { z } from "zod";
 import "./auth-slide.css";
 
 const emailSchema = z.string().email("Please enter a valid email address");
-const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
+const loginPasswordSchema = z.string().min(1, "Password is required");
+const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
 const displayNameSchema = z
   .string()
   .min(2, "Name must be at least 2 characters")
@@ -168,7 +169,7 @@ function SignupAccountTypeTabs({
   const tabs: { id: SignupAccountType; label: string }[] = [
     { id: "customer", label: "Customer" },
     { id: "staff", label: "Staff" },
-    { id: "organization", label: "New Pharmacy" },
+    { id: "organization", label: "New Store" },
   ];
   return (
     <div className="auth-slide-signup-tabs mb-3 w-full">
@@ -438,7 +439,7 @@ export default function Auth() {
       newErrors.loginEmail = emailResult.error.errors[0].message;
     }
 
-    const passwordResult = passwordSchema.safeParse(loginPassword);
+    const passwordResult = loginPasswordSchema.safeParse(loginPassword);
     if (!passwordResult.success) {
       newErrors.loginPassword = passwordResult.error.errors[0].message;
     }
@@ -451,7 +452,7 @@ export default function Auth() {
     const newErrors: Record<string, string> = {};
 
     if (!orgName.trim()) {
-      newErrors.orgName = "Pharmacy / organization name is required";
+      newErrors.orgName = "Store / organization name is required";
     }
 
     const nameResult = displayNameSchema.safeParse(signupName);
@@ -481,7 +482,7 @@ export default function Auth() {
     }
 
     if (joinExistingPharmacy && (signupStep === 1 || !workspaceVerified || !branding)) {
-      newErrors.workspace = "Verify your pharmacy workspace code first";
+      newErrors.workspace = "Verify your store workspace code first";
       if (signupStep === 1) {
         setErrors(newErrors);
         return false;
@@ -580,12 +581,12 @@ export default function Auth() {
         return;
       }
       if (portalPending) {
-        toast.success("Signed in. Waiting for pharmacy approval of your customer account.");
+        toast.success("Signed in. Waiting for store approval of your customer account.");
         navigate("/customer-portal-pending", { replace: true });
         return;
       }
       if (memberStatus === "invited") {
-        toast.success("Signed in. Waiting for your pharmacy owner to approve access.");
+        toast.success("Signed in. Waiting for your store owner to approve access.");
         navigate("/membership-pending", { replace: true });
         return;
       }
@@ -676,7 +677,7 @@ export default function Auth() {
       }
       if (portalPending || companyId) {
         toast.success(
-          "Account created. Your pharmacy owner must approve your customer portal access."
+          "Account created. Your store owner must approve your customer portal access."
         );
         navigate("/customer-portal-pending", { replace: true });
         setIsLoading(false);
@@ -714,7 +715,7 @@ export default function Auth() {
     } catch (joinErr) {
       setIsLoading(false);
       toast.error(
-        joinErr instanceof Error ? joinErr.message : "Could not submit join request to pharmacy"
+        joinErr instanceof Error ? joinErr.message : "Could not submit join request to store"
       );
       return;
     }
@@ -735,7 +736,7 @@ export default function Auth() {
       return;
     }
     if (memberStatus === "invited") {
-      toast.success("Request sent. Your pharmacy owner will approve your access.");
+      toast.success("Request sent. Your store owner will approve your access.");
       navigate("/membership-pending", { replace: true });
       return;
     }
@@ -837,7 +838,7 @@ export default function Auth() {
                   <h1 className="mb-1 text-2xl font-bold text-foreground">You&apos;re registered</h1>
                   <p className="mb-3 text-center text-xs text-muted-foreground">
                     Save your Company ID — you will need it every time you sign in. Upload your logo
-                    later in Settings → Pharmacy.
+                    later in Settings → Store.
                   </p>
                   <CompanyIdCopyField
                     companyId={orgSignupComplete}
@@ -868,7 +869,7 @@ export default function Auth() {
                 </>
               ) : (
                 <>
-                  <h1 className="mb-1 text-2xl font-bold text-foreground">Register your pharmacy</h1>
+                  <h1 className="mb-1 text-2xl font-bold text-foreground">Register your store</h1>
                   <SignupAccountTypeTabs
                     value={signupAccountType}
                     onChange={setSignupAccountType}
@@ -877,7 +878,7 @@ export default function Auth() {
                   <input
                     id="org-name"
                     type="text"
-                    placeholder="Pharmacy / organization name"
+                    placeholder="Store / organization name"
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
                     disabled={isLoading}
@@ -942,7 +943,7 @@ export default function Auth() {
                     )}
                   </button>
                   <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                    After signup you will receive a Company ID to copy. Logo and pharmacy details can
+                    After signup you will receive a Company ID to copy. Logo and store details can
                     be added in Settings.
                   </p>
                 </>
@@ -956,7 +957,7 @@ export default function Auth() {
                   disabled={isLoading}
                 />
                 <p className="mb-3 text-center text-xs text-muted-foreground">
-                  Enter your pharmacy Company ID to join an existing organization
+                  Enter your store Company ID to join an existing organization
                 </p>
                 <WorkspaceVerifyRow
                   id="signup-workspace"
@@ -1079,8 +1080,8 @@ export default function Auth() {
             </button>
             <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground">
               {signupAccountType === "customer"
-                ? "After sign-up, your pharmacy owner must approve your customer portal before you can view reminders."
-                : "After sign-up, your pharmacy owner must approve you and assign menu access (Cashier, Pharmacist, or Admin)."}
+                ? "After sign-up, your store owner must approve your customer portal before you can view reminders."
+                : "After sign-up, your store owner must approve you and assign menu access (Cashier, Pharmacist, or Admin)."}
             </p>
               </>
             )}
@@ -1128,7 +1129,7 @@ export default function Auth() {
                   )}
                 </button>
                 <div className="mt-4 flex flex-col items-center gap-3 pt-2 text-center text-xs text-muted-foreground">
-                  <p>New pharmacy on MediFlow?</p>
+                  <p>New store on PulseFlow?</p>
                   <button
                     type="button"
                     className="font-medium text-primary hover:underline"

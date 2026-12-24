@@ -34,13 +34,15 @@ def connect_with_retry():
     raise RuntimeError("Could not connect to PostgreSQL after 30 attempts")
 
 
-def run_sql_file(conn, path: Path):
+def run_sql_file(conn, path: Path) -> bool:
+    """Execute one SQL file. Returns True when the file applied cleanly."""
     sql = path.read_text(encoding="utf-8", errors="ignore").strip()
     if not sql:
-        return
+        return True
     try:
         with conn.cursor() as cur:
             cur.execute(sql)
+        return True
     except Exception as exc:
         print(f"[bootstrap] Note on {path.name}: {str(exc).splitlines()[0]}")
         try:
@@ -48,12 +50,7 @@ def run_sql_file(conn, path: Path):
                 cur.execute("ROLLBACK;")
         except Exception:
             pass
-    else:
-        try:
-            with conn.cursor() as cur:
-                cur.execute("ROLLBACK;")
-        except Exception:
-            pass
+        return False
 
 
 def ensure_sqlalchemy_tables(conn):
@@ -85,6 +82,92 @@ def ensure_sqlalchemy_tables(conn):
         print(f"[bootstrap] SQLAlchemy create_all note: {exc}")
 
 
+def migration_number(name: str) -> int:
+    """Return the numeric prefix of a migration filename, or 0 when absent."""
+    prefix = name.split("_", 1)[0]
+    return int(prefix) if prefix.isdigit() else 0
+
+
+def ensure_schema_migrations(conn) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.schema_migrations (
+                filename TEXT PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            """
+        )
+
+
+def applied_migrations(conn) -> set[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT filename FROM public.schema_migrations;")
+        return {row[0] for row in cur.fetchall()}
+
+
+def mark_migration(conn, filename: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO public.schema_migrations (filename)
+            VALUES (%s)
+            ON CONFLICT (filename) DO NOTHING;
+            """,
+            (filename,),
+        )
+
+
+def apply_migrations(conn, has_auth, migrations_root: Path, server_migrations: Path, supabase_migrations: Path) -> None:
+    """Run fresh-database migrations, then apply any pending numbered files."""
+    ensure_schema_migrations(conn)
+    applied = applied_migrations(conn)
+
+    if not has_auth and migrations_root.exists():
+        print("[bootstrap] Fresh database detected — running migrations...")
+        auth_sql = server_migrations / "001_create_auth_schema.sql"
+        if not auth_sql.exists():
+            auth_sql = server_migrations / "000_create_auth_schema.sql"
+        if auth_sql.exists() and run_sql_file(conn, auth_sql):
+            mark_migration(conn, auth_sql.name)
+
+        if supabase_migrations.exists():
+            for f in sorted(supabase_migrations.glob("*.sql"), key=lambda p: natural_key(p.name)):
+                if run_sql_file(conn, f):
+                    mark_migration(conn, f"supabase/{f.name}")
+
+        if server_migrations.exists():
+            for f in sorted(server_migrations.glob("*.sql"), key=lambda p: natural_key(p.name)):
+                if f.name.startswith(("000_", "001_")):
+                    continue
+                if run_sql_file(conn, f):
+                    mark_migration(conn, f.name)
+        print("[bootstrap] SQL migrations finished.")
+        return
+
+    print("[bootstrap] Database already initialized; applying pending migrations...")
+    if not applied and server_migrations.exists():
+        for f in server_migrations.glob("*.sql"):
+            if migration_number(f.name) <= 106:
+                mark_migration(conn, f.name)
+        applied = applied_migrations(conn)
+
+    if server_migrations.exists():
+        for f in sorted(server_migrations.glob("*.sql"), key=lambda p: natural_key(p.name)):
+            if f.name in applied:
+                continue
+            # FastAPI still maps public.batches.cost_price on a real table.
+            # Migration 108 converts that table into a view with trade_price.
+            if f.name.startswith("108_"):
+                print("[bootstrap] Skipping 108 batches-view conversion on this FastAPI stack.")
+                continue
+            if run_sql_file(conn, f):
+                mark_migration(conn, f.name)
+            else:
+                print(f"[bootstrap] Pending migration failed: {f.name}")
+    print("[bootstrap] Pending migrations finished.")
+
+
 def bootstrap():
     conn = connect_with_retry()
     try:
@@ -96,33 +179,13 @@ def bootstrap():
         server_migrations = migrations_root / "server"
         supabase_migrations = migrations_root / "supabase"
 
-        if not has_auth and migrations_root.exists():
-            print("[bootstrap] Fresh database detected — running migrations...")
-            auth_sql = server_migrations / "001_create_auth_schema.sql"
-            if not auth_sql.exists():
-                auth_sql = server_migrations / "000_create_auth_schema.sql"
-            if auth_sql.exists():
-                run_sql_file(conn, auth_sql)
-
-            if supabase_migrations.exists():
-                for f in sorted(supabase_migrations.glob("*.sql"), key=lambda p: natural_key(p.name)):
-                    run_sql_file(conn, f)
-
-            if server_migrations.exists():
-                for f in sorted(server_migrations.glob("*.sql"), key=lambda p: natural_key(p.name)):
-                    if f.name.startswith(("000_", "001_")):
-                        continue
-                    run_sql_file(conn, f)
-            print("[bootstrap] SQL migrations finished.")
-        else:
-            print("[bootstrap] Database already initialized; ensuring tables, tenant & admin...")
+        apply_migrations(conn, has_auth, migrations_root, server_migrations, supabase_migrations)
 
         # Ensure all FastAPI SQLAlchemy tables (public.users, user_roles.updated_at, etc.) exist
         ensure_sqlalchemy_tables(conn)
 
         admin_email = os.getenv("ADMIN_EMAIL", "admin@mediflow.com").strip().lower()
-        admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
-        pw_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+        admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
 
         with conn.cursor() as cur:
             # Ensure public.users table & columns expected by FastAPI User model
@@ -177,7 +240,7 @@ def bootstrap():
                     """
                     UPDATE public.tenants
                     SET company_code = COALESCE(company_code, 'DEFAULT'),
-                        name = CASE WHEN lower(name) LIKE '%%popular%%' THEN 'MediFlow Pharmacy' ELSE name END,
+                        name = CASE WHEN lower(name) LIKE '%%popular%%' THEN 'PulseFlow Pharmacy' ELSE name END,
                         status = 'active'
                     WHERE id = %s;
                     """,
@@ -186,7 +249,7 @@ def bootstrap():
             else:
                 cur.execute("""
                     INSERT INTO public.tenants (id, name, slug, company_code, plan_code, status)
-                    VALUES ('00000000-0000-0000-0000-000000000001', 'MediFlow Pharmacy', 'default', 'DEFAULT', 'professional', 'active')
+                    VALUES ('00000000-0000-0000-0000-000000000001', 'PulseFlow Pharmacy', 'default', 'DEFAULT', 'professional', 'active')
                     RETURNING id;
                 """)
                 tenant_id = cur.fetchone()[0]
@@ -198,12 +261,30 @@ def bootstrap():
             au_row = cur.fetchone()
 
             user_id = (pu_row[0] if pu_row else None) or (au_row[0] if au_row else None) or str(uuid.uuid4())
+            admin_exists = bool(pu_row or au_row)
+            if not admin_exists:
+                if not admin_password or admin_password in {"admin", "admin123", "password"}:
+                    raise RuntimeError("ADMIN_PASSWORD must be set to a strong value before creating the admin user.")
+                pw_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            else:
+                cur.execute(
+                    "SELECT encrypted_password FROM public.users WHERE lower(email) = %s LIMIT 1;",
+                    (admin_email,),
+                )
+                existing_hash = cur.fetchone()
+                if not existing_hash:
+                    cur.execute(
+                        "SELECT encrypted_password FROM auth.users WHERE lower(email) = %s LIMIT 1;",
+                        (admin_email,),
+                    )
+                    existing_hash = cur.fetchone()
+                pw_hash = existing_hash[0]
 
             cur.execute(
                 """
                 INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, created_at, updated_at)
                 VALUES (%s, %s, %s, NOW(), NOW(), NOW())
-                ON CONFLICT (email) DO UPDATE SET encrypted_password = EXCLUDED.encrypted_password;
+                ON CONFLICT (email) DO NOTHING;
                 """,
                 (user_id, admin_email, pw_hash),
             )
@@ -212,7 +293,6 @@ def bootstrap():
                 INSERT INTO public.users (id, email, encrypted_password, email_confirmed_at, is_active, is_superuser, created_at, updated_at)
                 VALUES (%s, %s, %s, NOW(), TRUE, TRUE, NOW(), NOW())
                 ON CONFLICT (email) DO UPDATE SET
-                    encrypted_password = EXCLUDED.encrypted_password,
                     is_active = TRUE,
                     is_superuser = TRUE;
                 """,

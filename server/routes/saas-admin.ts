@@ -198,7 +198,7 @@ router.post('/tenants', authenticateToken, async (req, res) => {
   }
 });
 
-/** Approve self-registered organization → owner becomes platform_admin with all modules */
+/** Approve self-registered organization → owner stays pharmacy admin with all modules */
 router.post('/tenants/:tenantId/approve', authenticateToken, async (req, res) => {
   try {
     if (!(await requirePlatformAdmin(req, res))) return;

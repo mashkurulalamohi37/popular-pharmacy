@@ -17,6 +17,8 @@ dist
 .env.development.local
 .env.test.local
 .env.production.local
+.env.prod
+.env.server
 
 # Logs
 npm-debug.log*
@@ -44,6 +46,8 @@ logs/
 # SSL certificates
 docker/nginx/ssl/*
 !docker/nginx/ssl/.gitkeep
+certs/*
+!certs/.gitkeep
 mediflow-deploy.zip
 mediflow-deployment-*.zip
 mediflow_backup.dump

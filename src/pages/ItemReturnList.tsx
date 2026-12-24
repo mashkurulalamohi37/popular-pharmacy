@@ -142,7 +142,7 @@ export default function ItemReturnList() {
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}
         <div className="bg-[#3484bf] text-white px-3.5 py-2 rounded-t-md font-bold text-xs shadow-2xs flex items-center justify-between">
-          <span>Pharmacy &gt; Item Return List</span>
+          <span>Store &gt; Item Return List</span>
           <span className="text-[11px] font-normal text-blue-100">
             Outlet: {store}
           </span>
@@ -225,8 +225,8 @@ export default function ItemReturnList() {
                 className="w-full h-8 px-2 text-xs bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-[#3484bf]"
               >
                 <option value="Medicine Store BGHD">Medicine Store BGHD</option>
-                <option value="Main Pharmacy Outlet">Main Pharmacy Outlet</option>
-                <option value="Emergency Pharmacy Store">Emergency Pharmacy Store</option>
+                <option value="Main Pharmacy Outlet">Main Store Outlet</option>
+                <option value="Emergency Pharmacy Store">Emergency Store</option>
               </select>
             </div>
           </div>
@@ -368,7 +368,7 @@ export default function ItemReturnList() {
           <div className="p-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-600 font-medium flex items-center justify-between">
             <span>Showing {returnItems.length} return entries</span>
             <div className="flex items-center gap-1 text-[11px]">
-              <span className="font-semibold text-slate-800">Pharmacy Return Registry</span>
+              <span className="font-semibold text-slate-800">Store Return Registry</span>
               <span>•</span>
               <span>Medicine Store BGHD</span>
             </div>

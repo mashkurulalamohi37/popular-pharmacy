@@ -1,7 +1,7 @@
 import express from 'express';
 import { query, getClient } from '../config/database.js';
 import { authenticateWithTenant } from '../middleware/auth-with-tenant.js';
-import { getReqTenantId, pushTenantFilter, assertRowInTenant, assertLocationInTenant } from '../lib/tenant-scope.js';
+import { getReqTenantId, pushTenantFilter, assertRowInTenant, assertLocationInTenant, assertMedicineInTenant } from '../lib/tenant-scope.js';
 import { assertPlanAllowsLocation } from '../lib/tenant-context.js';
 import { getPlan } from '../lib/subscription-plans.js';
 import { getSafeErrorMessage } from '../lib/errors.js';
@@ -49,8 +49,11 @@ router.get('/batches', async (req, res) => {
     const { quantity_gt, expiry_date_gte, order, medicine_id, location_id, approved_only } =
       req.query;
 
+    const tenantId = getReqTenantId(req);
     const where: string[] = ['b.quantity > 0'];
     const params: any[] = [];
+    params.push(tenantId);
+    where.push(`m.tenant_id = $${params.length}`);
 
     if (approved_only === 'true') {
       where.push('m.approved IS TRUE');
@@ -255,9 +258,9 @@ router.delete('/locations', async (req, res) => {
     const result = await query(
       `UPDATE public.locations 
        SET is_active = false, updated_at = now()
-       WHERE id = $1
+       WHERE id = $1 AND tenant_id = $2
        RETURNING *`,
-      [id]
+      [id, req.tenantId]
     );
 
     if (result.rows.length === 0) {
@@ -275,13 +278,14 @@ router.delete('/locations', async (req, res) => {
 router.get('/racks', async (req, res) => {
   try {
     const { search, active_only } = req.query;
+    const tenantId = getReqTenantId(req);
     let sql = `
       SELECT id, name, code, notes, is_active, created_at, updated_at
       FROM public.racks
-      WHERE 1=1
+      WHERE tenant_id = $1
     `;
-    const params: any[] = [];
-    let n = 1;
+    const params: any[] = [tenantId];
+    let n = 2;
     if (active_only !== 'false') {
       sql += ` AND is_active = true`;
     }
@@ -302,14 +306,15 @@ router.get('/racks', async (req, res) => {
 router.post('/racks', async (req, res) => {
   try {
     const { name, code, notes } = req.body;
+    const tenantId = getReqTenantId(req);
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Rack name is required' });
     }
     const result = await query(
-      `INSERT INTO public.racks (name, code, notes, is_active, created_at, updated_at)
-       VALUES ($1, $2, $3, true, now(), now())
+      `INSERT INTO public.racks (name, code, notes, is_active, tenant_id, created_at, updated_at)
+       VALUES ($1, $2, $3, true, $4, now(), now())
        RETURNING *`,
-      [String(name).trim(), code?.trim() || null, notes?.trim() || null]
+      [String(name).trim(), code?.trim() || null, notes?.trim() || null, tenantId]
     );
     res.status(201).json(result.rows[0]);
   } catch (error: any) {
@@ -353,8 +358,9 @@ router.patch('/racks/:id', async (req, res) => {
     }
     updates.push(`updated_at = now()`);
     params.push(id);
+    params.push(getReqTenantId(req));
     const result = await query(
-      `UPDATE public.racks SET ${updates.join(', ')} WHERE id = $${c} RETURNING *`,
+      `UPDATE public.racks SET ${updates.join(', ')} WHERE id = $${c} AND tenant_id = $${c + 1} RETURNING *`,
       params
     );
     if (result.rows.length === 0) {
@@ -374,8 +380,8 @@ router.delete('/racks/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const result = await query(
-      `UPDATE public.racks SET is_active = false, updated_at = now() WHERE id = $1 RETURNING id, name`,
-      [id]
+      `UPDATE public.racks SET is_active = false, updated_at = now() WHERE id = $1 AND tenant_id = $2 RETURNING id, name`,
+      [id, getReqTenantId(req)]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Rack not found' });
@@ -391,13 +397,14 @@ router.delete('/racks/:id', async (req, res) => {
 router.get('/pharma-manufacturers', async (req, res) => {
   try {
     const { search, active_only } = req.query;
+    const tenantId = getReqTenantId(req);
     let sql = `
       SELECT id, name, is_active, created_at, updated_at
       FROM public.pharma_manufacturers
-      WHERE 1=1
+      WHERE tenant_id = $1
     `;
-    const params: any[] = [];
-    let n = 1;
+    const params: any[] = [tenantId];
+    let n = 2;
     if (active_only !== 'false') {
       sql += ` AND is_active = true`;
     }
@@ -418,14 +425,15 @@ router.get('/pharma-manufacturers', async (req, res) => {
 router.post('/pharma-manufacturers', async (req, res) => {
   try {
     const { name } = req.body;
+    const tenantId = getReqTenantId(req);
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Manufacturer name is required' });
     }
     const result = await query(
-      `INSERT INTO public.pharma_manufacturers (name, is_active, created_at, updated_at)
-       VALUES ($1, true, now(), now())
+      `INSERT INTO public.pharma_manufacturers (name, is_active, tenant_id, created_at, updated_at)
+       VALUES ($1, true, $2, now(), now())
        RETURNING *`,
-      [String(name).trim()]
+      [String(name).trim(), tenantId]
     );
     res.status(201).json(result.rows[0]);
   } catch (error: any) {
@@ -459,8 +467,9 @@ router.patch('/pharma-manufacturers/:id', async (req, res) => {
     }
     updates.push(`updated_at = now()`);
     params.push(id);
+    params.push(getReqTenantId(req));
     const result = await query(
-      `UPDATE public.pharma_manufacturers SET ${updates.join(', ')} WHERE id = $${c} RETURNING *`,
+      `UPDATE public.pharma_manufacturers SET ${updates.join(', ')} WHERE id = $${c} AND tenant_id = $${c + 1} RETURNING *`,
       params
     );
     if (result.rows.length === 0) {
@@ -480,8 +489,8 @@ router.delete('/pharma-manufacturers/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const result = await query(
-      `UPDATE public.pharma_manufacturers SET is_active = false, updated_at = now() WHERE id = $1 RETURNING id, name`,
-      [id]
+      `UPDATE public.pharma_manufacturers SET is_active = false, updated_at = now() WHERE id = $1 AND tenant_id = $2 RETURNING id, name`,
+      [id, getReqTenantId(req)]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Manufacturer not found' });
@@ -986,9 +995,13 @@ router.post('/medicines', async (req, res) => {
 router.patch('/medicines/:id/approve', async (req, res) => {
   try {
     const { id } = req.params;
+    const tenantId = getReqTenantId(req);
+    if (!(await assertMedicineInTenant(id, tenantId))) {
+      return res.status(404).json({ error: 'Medicine not found' });
+    }
     const result = await query(
-      `UPDATE public.medicines SET approved = true, updated_at = now() WHERE id = $1 RETURNING *`,
-      [id]
+      `UPDATE public.medicines SET approved = true, updated_at = now() WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+      [id, tenantId]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Medicine not found' });
@@ -1057,6 +1070,11 @@ router.patch('/medicines', async (req, res) => {
 
     if (!id) {
       return res.status(400).json({ error: 'ID is required' });
+    }
+
+    const tenantId = getReqTenantId(req);
+    if (!(await assertMedicineInTenant(id, tenantId))) {
+      return res.status(404).json({ error: 'Medicine not found' });
     }
 
     const touchesClassification =
@@ -1333,9 +1351,10 @@ router.patch('/medicines', async (req, res) => {
 
     updates.push(`updated_at = now()`);
     params.push(id);
+    params.push(tenantId);
 
     const result = await query(
-      `UPDATE public.medicines SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`,
+      `UPDATE public.medicines SET ${updates.join(', ')} WHERE id = $${paramCount} AND tenant_id = $${paramCount + 1} RETURNING *`,
       params
     );
 
@@ -1366,51 +1385,28 @@ router.patch('/medicines', async (req, res) => {
 router.delete('/medicines/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    
-    console.log('=== DELETE MEDICINE REQUEST ===');
-    console.log('Medicine ID from params:', id);
-    console.log('Request method:', req.method);
-    console.log('Request path:', req.path);
-    console.log('Request URL:', req.url);
+    const tenantId = getReqTenantId(req);
 
     if (!id) {
-      console.log('❌ No ID provided');
       return res.status(400).json({ error: 'ID is required' });
     }
 
-    // Check if medicine exists
-    console.log('Checking if medicine exists...');
-    const checkResult = await query(
-      'SELECT id, name, is_active FROM public.medicines WHERE id = $1',
-      [id]
-    );
-
-    console.log('Medicine check result:', checkResult.rows.length > 0 ? 'Found' : 'Not found');
-    if (checkResult.rows.length > 0) {
-      console.log('Medicine details:', checkResult.rows[0]);
-    }
-
-    if (checkResult.rows.length === 0) {
-      console.log('❌ Medicine not found in database');
+    if (!(await assertMedicineInTenant(id, tenantId))) {
       return res.status(404).json({ error: 'Medicine not found' });
     }
 
-    // Soft delete: set is_active to false
-    console.log('Updating medicine to inactive...');
     const result = await query(
       `UPDATE public.medicines 
        SET is_active = false, updated_at = now()
-       WHERE id = $1
+       WHERE id = $1 AND tenant_id = $2
        RETURNING id, name, barcode, is_active`,
-      [id]
+      [id, tenantId]
     );
 
     if (result.rows.length === 0) {
-      console.log('❌ Update returned no rows');
       return res.status(404).json({ error: 'Medicine not found' });
     }
 
-    console.log('✅ Medicine deleted successfully:', result.rows[0]);
     res.json({ message: 'Medicine deleted successfully', data: result.rows[0] });
   } catch (error) {
     console.error('❌ Delete medicine error:', error);
@@ -1438,6 +1434,10 @@ router.get('/batch-stock-report', async (req, res) => {
 
     const params: any[] = [];
     let paramCount = 1;
+    const tenantId = getReqTenantId(req);
+    params.push(tenantId);
+    const tenantParam = paramCount;
+    paramCount++;
 
     /** Batches branch appears first in SQL — bind location before other filters so $1,$2,… order matches. */
     let batchLocationFilter = '';
@@ -1505,6 +1505,7 @@ router.get('/batch-stock-report', async (req, res) => {
         FROM public.batches b
         INNER JOIN public.medicines m ON m.id = b.medicine_id
         WHERE m.is_active = true
+          AND m.tenant_id = $${tenantParam}
           AND b.quantity > 0
           AND b.batch_number IS NOT NULL
           AND b.batch_number != ''
@@ -1610,6 +1611,10 @@ router.get('/stock-report', async (req, res) => {
 
     const params: any[] = [];
     let paramCount = 1;
+    const tenantId = getReqTenantId(req);
+    params.push(tenantId);
+    const tenantParam = paramCount;
+    paramCount++;
 
     // Single source of truth: public.batches (migration 079).
     let batchLocationFilter = '';
@@ -1642,6 +1647,7 @@ router.get('/stock-report', async (req, res) => {
        AND b.quantity > 0
        ${batchLocationFilter}
       WHERE m.is_active = true
+        AND m.tenant_id = $${tenantParam}
     `;
 
     if (item_code && String(item_code).length >= 1) {

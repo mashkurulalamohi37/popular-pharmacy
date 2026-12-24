@@ -61,9 +61,14 @@ export function Sidebar() {
   const enabledModules = tenant?.enabled_modules;
   const isMotherAccount = isMotherAccountRole(memberRole);
   const isPendingApproval = tenant?.status === "pending_approval";
-  const mainNavItems = isPendingApproval ? [] : mainNavigation;
-  const preSystemNav = preSystemNavigation;
-  const systemNav = systemNavigation;
+  const organizationAccountNav = systemNavigation.filter(
+    (item) => item.name === "Organization Account"
+  );
+  const mainNavItems = isPendingApproval ? organizationAccountNav : mainNavigation;
+  const preSystemNav = isPendingApproval ? [] : preSystemNavigation;
+  const systemNav = isPendingApproval
+    ? systemNavigation.filter((item) => item.name !== "Organization Account")
+    : systemNavigation;
   const pendingApprovalNav: NavItem[] = isPendingApproval
     ? [
         {
@@ -97,7 +102,7 @@ export function Sidebar() {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>(() => {
     const routeMatched: Record<string, boolean> = {
       "Dashboard": location.pathname === "/" || location.pathname.startsWith("/dashboard") || location.pathname.startsWith("/prescriptions"),
-      "Pharmacy":
+      "Store":
         location.pathname.startsWith("/pos") ||
         location.pathname.startsWith("/prescriptions") ||
         location.pathname.startsWith("/sales-history") ||
@@ -108,13 +113,14 @@ export function Sidebar() {
         location.pathname.startsWith("/opening-stock") ||
         location.pathname.startsWith("/adjustment") ||
         location.pathname.startsWith("/stock-list") ||
+        location.pathname.startsWith("/alerts") ||
         location.pathname.startsWith("/module/pharmacy"),
       "Billing":
         location.pathname.startsWith("/pos") ||
         location.pathname.startsWith("/sales-history") ||
         location.pathname.startsWith("/stock/sales-returns") ||
         location.pathname.startsWith("/pharmacy/item-return-list"),
-      "Pharmacy Services":
+      "Store Services":
         location.pathname.startsWith("/opening-stock") ||
         location.pathname.startsWith("/inventory/reconciliation") ||
         location.pathname.startsWith("/stock-list") ||
@@ -365,7 +371,7 @@ export function Sidebar() {
           {resolveTenantLogoSrc(tenant?.logo_url) ? (
             <img
               src={resolveTenantLogoSrc(tenant?.logo_url)!}
-              alt={tenant?.name || "Pharmacy"}
+              alt={tenant?.name || "Store"}
               className="h-9 w-9 shrink-0 rounded-md object-cover shadow-2xs border border-slate-200/80 bg-white"
             />
           ) : (
@@ -376,7 +382,7 @@ export function Sidebar() {
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-bold leading-tight text-slate-900 tracking-tight">
-                {tenant?.name?.trim() || "MediFlow Pharmacy"}
+                {tenant?.name?.trim() || "PulseFlow Pharmacy"}
               </p>
               <div className="mt-0.5">
                 {locations.length > 1 ? (
@@ -435,19 +441,9 @@ export function Sidebar() {
           {renderNavItemsList([...pendingApprovalNav, ...mainNavItems])}
         </div>
 
-        {filterNavItems(
-          isPendingApproval
-            ? preSystemNav.filter((i) => i.name === "Organization Account")
-            : preSystemNav
-        ).length > 0 && (
+        {filterNavItems(preSystemNav).length > 0 && (
           <div className="mt-6 pt-5 border-t border-slate-200/80">
-            <div className="space-y-1">
-              {renderNavItemsList(
-                isPendingApproval
-                  ? preSystemNav.filter((i) => i.name === "Organization Account")
-                  : preSystemNav
-              )}
-            </div>
+            <div className="space-y-1">{renderNavItemsList(preSystemNav)}</div>
           </div>
         )}
 

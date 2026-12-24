@@ -46,6 +46,7 @@ class Settings(BaseSettings):
         "http://118.179.223.42:8081",
         "http://118.179.223.42:3005",
         "http://118.179.223.42:3019",
+        "https://118.179.223.42:3443",
         "http://118.179.223.42",
     ]
     
@@ -58,7 +59,7 @@ class Settings(BaseSettings):
     MINIO_BUCKET: str = "mediflow"
     
     # Frontend URL
-    FRONTEND_URL: str = "http://localhost:5173"
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
     # Medidata Hub Read-Only Master Data API
     MEDIDATA_ENABLED: bool = True

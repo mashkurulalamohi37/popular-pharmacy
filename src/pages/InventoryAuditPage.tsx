@@ -109,7 +109,7 @@ export default function InventoryAuditPage() {
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}
         <div className="bg-[#3484bf] text-white px-3.5 py-2 rounded-t-md font-bold text-xs shadow-2xs flex items-center justify-between">
-          <span>Pharmacy &gt; Inventory Audit</span>
+          <span>Store &gt; Inventory Audit</span>
           <span className="text-[11px] font-normal text-blue-100">
             Outlet: {activeBranchName}
           </span>

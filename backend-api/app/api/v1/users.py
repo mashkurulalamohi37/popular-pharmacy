@@ -6,10 +6,32 @@ from sqlalchemy.orm import Session
 from typing import Optional, List
 import uuid
 
+from sqlalchemy import text
+
 from app.core.database import get_db
 from app.core.dependencies import get_current_active_user
 from app.models.user import User, Profile, UserRole, AppRole
 from app.schemas.auth import UserResponse
+from app.api.v1.auth import _load_user_tenant_context
+
+
+def _require_tenant_id(current_user: User, db: Session) -> str:
+    """Return the active tenant id or reject the request."""
+    tenant_id = _load_user_tenant_context(current_user.id, db).get("tenant_id")
+    if not tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Active tenant is required",
+        )
+    return str(tenant_id)
+
+
+def _tenant_user_ids(db: Session, tenant_id: str) -> list:
+    rows = db.execute(
+        text("SELECT user_id FROM public.tenant_members WHERE tenant_id = :tid"),
+        {"tid": tenant_id},
+    ).fetchall()
+    return [row[0] for row in rows]
 
 router = APIRouter()
 
@@ -22,8 +44,11 @@ async def get_users(
     db: Session = Depends(get_db)
 ):
     """Get all users with profiles and roles (admin only)"""
-    # TODO: Add admin check
-    query = db.query(User)
+    tenant_id = _require_tenant_id(current_user, db)
+    member_ids = _tenant_user_ids(db, tenant_id)
+    if not member_ids:
+        return []
+    query = db.query(User).filter(User.id.in_(member_ids))
     
     if is_active is not None:
         query = query.filter(User.is_active == is_active)
@@ -73,7 +98,11 @@ async def get_user_roles(
     db: Session = Depends(get_db)
 ):
     """Get all user roles"""
-    roles = db.query(UserRole).all()
+    tenant_id = _require_tenant_id(current_user, db)
+    member_ids = _tenant_user_ids(db, tenant_id)
+    if not member_ids:
+        return []
+    roles = db.query(UserRole).filter(UserRole.user_id.in_(member_ids)).all()
     return [
         {
             "id": str(role.id),
@@ -101,8 +130,10 @@ async def update_user_role(
             detail=f"Invalid role: {role}. Must be one of: {[r.value for r in AppRole]}"
         )
     
+    tenant_id = _require_tenant_id(current_user, db)
+    member_ids = {str(uid) for uid in _tenant_user_ids(db, tenant_id)}
     user_role = db.query(UserRole).filter(UserRole.id == role_id).first()
-    if not user_role:
+    if not user_role or str(user_role.user_id) not in member_ids:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User role not found"
@@ -125,6 +156,7 @@ async def get_pending_approvals(
 ):
     """Get pending staff/customer membership approvals for the active tenant"""
     from sqlalchemy import text
+    tenant_id = _require_tenant_id(current_user, db)
     try:
         rows = db.execute(
             text(
@@ -135,9 +167,11 @@ async def get_pending_approvals(
                 JOIN public.users u ON u.id = tm.user_id
                 LEFT JOIN public.profiles p ON p.user_id = u.id
                 WHERE tm.status = 'invited'
+                  AND tm.tenant_id = :tid
                 ORDER BY tm.created_at DESC
                 """
-            )
+            ),
+            {"tid": tenant_id},
         ).mappings().all()
         return [
             {
@@ -164,8 +198,10 @@ async def get_user(
     db: Session = Depends(get_db)
 ):
     """Get user by ID"""
+    tenant_id = _require_tenant_id(current_user, db)
+    member_ids = {str(uid) for uid in _tenant_user_ids(db, tenant_id)}
     user = db.query(User).filter(User.id == user_id).first()
-    if not user:
+    if not user or str(user.id) not in member_ids:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
@@ -179,8 +215,10 @@ async def activate_user(
     db: Session = Depends(get_db)
 ):
     """Activate a user"""
+    tenant_id = _require_tenant_id(current_user, db)
+    member_ids = {str(uid) for uid in _tenant_user_ids(db, tenant_id)}
     user = db.query(User).filter(User.id == user_id).first()
-    if not user:
+    if not user or str(user.id) not in member_ids:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
@@ -197,8 +235,10 @@ async def deactivate_user(
     db: Session = Depends(get_db)
 ):
     """Deactivate a user"""
+    tenant_id = _require_tenant_id(current_user, db)
+    member_ids = {str(uid) for uid in _tenant_user_ids(db, tenant_id)}
     user = db.query(User).filter(User.id == user_id).first()
-    if not user:
+    if not user or str(user.id) not in member_ids:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"

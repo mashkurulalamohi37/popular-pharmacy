@@ -152,7 +152,7 @@ export default function StockReconciliation() {
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}
         <div className="bg-[#3484bf] text-white px-3.5 py-2 rounded-t-md font-bold text-xs shadow-2xs flex items-center justify-between">
-          <span>Pharmacy &gt; Stock Reconciliation</span>
+          <span>Store &gt; Stock Reconciliation</span>
           <span className="text-[11px] font-normal text-blue-100">
             Outlet: {store}
           </span>
@@ -171,8 +171,8 @@ export default function StockReconciliation() {
               className="w-full h-8 px-2 text-xs bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-[#3484bf]"
             >
               <option value="Medicine Store BGHD">Medicine Store BGHD</option>
-              <option value="Main Pharmacy Outlet">Main Pharmacy Outlet</option>
-              <option value="Emergency Pharmacy Store">Emergency Pharmacy Store</option>
+              <option value="Main Pharmacy Outlet">Main Store Outlet</option>
+              <option value="Emergency Pharmacy Store">Emergency Store</option>
             </select>
           </div>
 

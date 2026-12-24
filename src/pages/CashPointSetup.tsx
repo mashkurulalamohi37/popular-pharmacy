@@ -129,12 +129,12 @@ export default function CashPointSetup() {
   return (
     <MainLayout
       title="Cash Point Setup"
-      subtitle={`${tenant?.name || "MediFlow Pharmacy"} (${activeBranchName}) Cash Point Setup`}
+      subtitle={`${tenant?.name || "PulseFlow Pharmacy"} (${activeBranchName}) Cash Point Setup`}
     >
       <div className="space-y-3 pb-8">
         {/* eGHealth Blue Breadcrumb Title Bar */}
         <div className="bg-[#3484bf] text-white px-3.5 py-2 rounded-t-md font-bold text-xs shadow-2xs flex items-center justify-between">
-          <span>Pharmacy &gt; Pharmacy Setup &gt; Cash Point Setup</span>
+          <span>Store &gt; Store Setup &gt; Cash Point Setup</span>
           <span className="text-[11px] font-normal text-blue-100">
             Terminal Configuration (Live Database)
           </span>
@@ -224,7 +224,7 @@ export default function CashPointSetup() {
                 >
                   <option value="CASHPOINT_POS">POS Billing Terminal</option>
                   <option value="CASHPOINT_REG">Registration Counter</option>
-                  <option value="CASHPOINT_OPD">OPD Pharmacy Terminal</option>
+                  <option value="CASHPOINT_OPD">OPD Store Terminal</option>
                   <option value="CASHPOINT_EMERGENCY">Emergency 24/7 Desk</option>
                 </select>
               </div>

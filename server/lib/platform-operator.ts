@@ -11,15 +11,28 @@ export function isDefaultPlatformOperatorEmail(email: string | null | undefined)
   return normalizeOperatorEmail(email) === DEFAULT_PLATFORM_OPERATOR_EMAIL;
 }
 
-/** Platform console access: explicit platform_admin role OR default operator email. */
+/** Platform console access: explicit platform_admin role OR default operator email.
+ * Tenant owners are never operators, even if a leftover platform_admin role remains. */
 export async function isPlatformOperator(userId: string): Promise<boolean> {
+  const userResult = await query('SELECT email FROM auth.users WHERE id = $1', [userId]);
+  if (isDefaultPlatformOperatorEmail(userResult.rows[0]?.email as string)) {
+    return true;
+  }
+
+  const ownerResult = await query(
+    `SELECT 1
+     FROM public.tenant_members
+     WHERE user_id = $1 AND member_role = 'owner' AND status = 'active'
+     LIMIT 1`,
+    [userId]
+  );
+  if (ownerResult.rows.length > 0) {
+    return false;
+  }
+
   const roleResult = await query(
     'SELECT role FROM public.user_roles WHERE user_id = $1 LIMIT 1',
     [userId]
   );
-  if (String(roleResult.rows[0]?.role || '').toLowerCase() === 'platform_admin') {
-    return true;
-  }
-  const userResult = await query('SELECT email FROM auth.users WHERE id = $1', [userId]);
-  return isDefaultPlatformOperatorEmail(userResult.rows[0]?.email as string);
+  return String(roleResult.rows[0]?.role || '').toLowerCase() === 'platform_admin';
 }

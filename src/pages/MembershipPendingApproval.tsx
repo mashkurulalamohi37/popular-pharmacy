@@ -29,7 +29,7 @@ export default function MembershipPendingApproval() {
       toast.success("Approved! Redirecting…");
       window.location.assign("/");
     } else {
-      toast.message("Still waiting for your pharmacy owner to approve your access.");
+      toast.message("Still waiting for your store owner to approve your access.");
     }
   };
 
@@ -52,7 +52,7 @@ export default function MembershipPendingApproval() {
               Awaiting owner approval
             </CardTitle>
             <CardDescription>
-              Your staff account was created. Your pharmacy owner must approve you and assign menu
+              Your staff account was created. Your store owner must approve you and assign menu
               access (Cashier, Pharmacist, or Admin) before you can use POS, inventory, and other
               modules.
             </CardDescription>

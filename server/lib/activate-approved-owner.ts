@@ -14,7 +14,7 @@ export const FULL_TENANT_ENABLED_MODULES = [
 ];
 
 /**
- * Promote the active tenant owner to platform_admin in user_roles (idempotent).
+ * Keep the tenant owner as a pharmacy admin. Platform console access is operator-only.
  */
 export async function promoteTenantOwnerToPlatformAdmin(
   tenantId: string
@@ -29,30 +29,26 @@ export async function promoteTenantOwnerToPlatformAdmin(
   if (ownerResult.rows.length === 0) return null;
 
   const ownerUserId = String(ownerResult.rows[0].user_id);
-  const platformAdminLabel = await resolveUserRoleEnumLabel('platform_admin');
-
-  // Check if user already has platform_admin role
+  const adminLabel = await resolveUserRoleEnumLabel('admin');
   const existingRole = await query(
-    `SELECT 1 FROM public.user_roles WHERE user_id = $1 AND role = $2 LIMIT 1`,
-    [ownerUserId, platformAdminLabel]
+    `SELECT id, role FROM public.user_roles WHERE user_id = $1 LIMIT 1`,
+    [ownerUserId]
   );
 
   if (existingRole.rows.length === 0) {
-    const anyRole = await query(
-      `SELECT id FROM public.user_roles WHERE user_id = $1 LIMIT 1`,
-      [ownerUserId]
+    await query(
+      `INSERT INTO public.user_roles (id, user_id, role, created_at)
+       VALUES (gen_random_uuid(), $1, $2, NOW())`,
+      [ownerUserId, adminLabel]
     );
-    if (anyRole.rows.length > 0) {
+  } else if (String(existingRole.rows[0].role).toLowerCase() === 'platform_admin') {
+    const emailResult = await query(`SELECT email FROM auth.users WHERE id = $1`, [ownerUserId]);
+    const email = String(emailResult.rows[0]?.email || '').toLowerCase();
+    if (email !== 'admin@mediflow.com') {
       await query(`UPDATE public.user_roles SET role = $1 WHERE id = $2`, [
-        platformAdminLabel,
-        anyRole.rows[0].id,
+        adminLabel,
+        existingRole.rows[0].id,
       ]);
-    } else {
-      await query(
-        `INSERT INTO public.user_roles (id, user_id, role, created_at)
-         VALUES (gen_random_uuid(), $1, $2, NOW())`,
-        [ownerUserId, platformAdminLabel]
-      );
     }
   }
 
@@ -60,8 +56,8 @@ export async function promoteTenantOwnerToPlatformAdmin(
 }
 
 /**
- * After platform approval: activate tenant, unlock modules, promote owner to platform_admin.
- * If the tenant is already active (approved before this logic existed), still promotes the owner.
+ * After platform approval: activate tenant and unlock modules.
+ * The owner remains a pharmacy admin; Super Admin stays with platform operators.
  */
 export async function activateApprovedOrganizationOwner(
   tenantId: string,
@@ -107,7 +103,7 @@ export async function activateApprovedOrganizationOwner(
     [
       tenantId,
       'Workspace approved',
-      `Your organization "${tenant.name}" is now active. Sign out and sign in again to load all menus (POS, inventory, master data, and platform tools).`,
+      `Your organization "${tenant.name}" is now active. Sign out and sign in again to load all menus (POS, inventory, and master data).`,
     ]
   );
 

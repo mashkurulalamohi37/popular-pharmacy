@@ -29,7 +29,7 @@ export default function OrganizationPendingApproval() {
   return (
     <MainLayout
       title="Awaiting approval"
-      subtitle="Your pharmacy workspace is registered and pending platform review"
+      subtitle="Your store workspace is registered and pending platform review"
     >
       <Card className="max-w-xl mx-auto border-amber-500/30 bg-amber-500/5">
         <CardHeader>

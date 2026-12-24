@@ -110,7 +110,7 @@ const AccountsDashboard = () => {
           `Linked ${sync.inserted} POS sale(s) to accounts. Totals are now up to date.`
         );
       } else if (sync?.repaired && sync.repaired > 0) {
-        toast.success(`Updated ${sync.repaired} sale ledger record(s) for your pharmacy.`);
+        toast.success(`Updated ${sync.repaired} sale ledger record(s) for your store.`);
       }
       return normalizeAccountsSummary(raw as Record<string, unknown>);
     },
@@ -244,7 +244,7 @@ const AccountsDashboard = () => {
         <Card className="border-amber-300/60 bg-amber-50/50 dark:bg-amber-950/20">
           <CardContent className="pt-6 text-sm">
             Sign in with your <strong>company ID</strong> on the login page so accounts data loads for your
-            pharmacy only. Without a workspace in your session, totals cannot be calculated.
+            store only. Without a workspace in your session, totals cannot be calculated.
           </CardContent>
         </Card>
       </MainLayout>

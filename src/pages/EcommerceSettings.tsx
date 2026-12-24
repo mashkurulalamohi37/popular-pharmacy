@@ -137,7 +137,7 @@ export default function EcommerceSettings() {
         <div>
           <h1 className="text-3xl font-bold">E-commerce Settings</h1>
           <p className="text-muted-foreground mt-2">
-            Configure e-commerce settings for your pharmacy location
+            Configure e-commerce settings for your store location
           </p>
         </div>
 

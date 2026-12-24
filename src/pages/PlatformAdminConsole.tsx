@@ -289,7 +289,7 @@ export default function PlatformAdminConsole() {
 
         <TabsContent value="companies">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold">All pharmacy companies</h2>
+            <h2 className="text-lg font-semibold">All store companies</h2>
             <Button onClick={() => setCompanyOpen(true)}>
               <Plus className="h-4 w-4 mr-2" /> Onboard company
             </Button>
@@ -297,7 +297,7 @@ export default function PlatformAdminConsole() {
               open={companyOpen}
               onOpenChange={setCompanyOpen}
               title="Create company"
-              description="Onboard a pharmacy tenant and optional admin login."
+              description="Onboard a store tenant and optional admin login."
               maxWidth="lg"
               footer={
                 <>
@@ -696,7 +696,7 @@ export default function PlatformAdminConsole() {
               open={planOpen}
               onOpenChange={setPlanOpen}
               title="Create package"
-              description="Add a subscription tier for pharmacy organizations."
+              description="Add a subscription tier for store organizations."
               footer={
                 <>
                   <Button type="button" variant="outline" onClick={() => setPlanOpen(false)}>

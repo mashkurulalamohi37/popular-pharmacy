@@ -62,7 +62,7 @@ export default function SaasControlPlane() {
   });
 
   return (
-    <MainLayout title="SaaS Control Plane" subtitle="Onboard and manage pharmacy tenants">
+    <MainLayout title="SaaS Control Plane" subtitle="Onboard and manage store tenants">
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         {[
           { label: "Active tenants", value: dashboard?.active_tenants ?? "-" },
@@ -91,7 +91,7 @@ export default function SaasControlPlane() {
         <FormDialogLayout
           open={open}
           onOpenChange={setOpen}
-          title="Create pharmacy tenant"
+          title="Create store tenant"
           description="Onboard a new organization with admin credentials."
           footer={
             <>
@@ -128,7 +128,7 @@ export default function SaasControlPlane() {
               <Label className="text-sm font-medium">Company name</Label>
               <Input
                 required
-                placeholder="Pharmacy name"
+                placeholder="Store name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />

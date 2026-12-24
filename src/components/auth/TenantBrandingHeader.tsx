@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Building2, Pill } from "lucide-react";
 import { resolveTenantLogoSrc } from "@/lib/tenant-logo";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/brand";
 
 export interface TenantBranding {
   tenant_id: string;
@@ -38,11 +39,11 @@ function TenantLogoMark({ name, logoUrl }: { name: string; logoUrl: string | nul
   );
 }
 
-/** Company logo + name after workspace verify, or default MediFlow brand. */
+/** Company logo + name after workspace verify, or default PulseFlow brand. */
 export function TenantBrandingHeader({
   branding,
-  fallbackTitle = "MediFlow Pharmacy",
-  fallbackSubtitle = "Multi-Tenant Pharmacy Management",
+  fallbackTitle = PRODUCT_NAME,
+  fallbackSubtitle = PRODUCT_TAGLINE,
 }: TenantBrandingHeaderProps) {
   if (branding) {
     return (

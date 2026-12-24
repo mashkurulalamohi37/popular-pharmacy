@@ -26,10 +26,6 @@ import {
   Ruler,
   Truck,
   Receipt,
-  ShoppingBag,
-  Globe,
-  Star,
-  TrendingUp,
   Warehouse,
   Banknote,
   Building2,
@@ -46,6 +42,8 @@ import type { AppRole } from "@/hooks/useAuth";
 /** Sidebar / route menu item — single source for navigation + role privileges. */
 export interface RegistryNavItem {
   name: string;
+  /** Stable slug for group privilege keys. Display name can change without breaking saved role grants. */
+  key?: string;
   href?: string;
   icon: LucideIcon;
   badge?: number | string;
@@ -78,9 +76,12 @@ export function slugifyMenuName(name: string): string {
 }
 
 /** Stable key for privilege storage (href for routes, group:slug for folders). */
-export function getMenuKey(item: { name: string; href?: string }, parentKey?: string): string {
+export function getMenuKey(
+  item: { name: string; href?: string; key?: string },
+  parentKey?: string
+): string {
   if (item.href) return item.href;
-  const slug = slugifyMenuName(item.name);
+  const slug = item.key ?? slugifyMenuName(item.name);
   return parentKey ? `${parentKey}/${slug}` : `group:${slug}`;
 }
 
@@ -89,13 +90,14 @@ export const mainNavigation: RegistryNavItem[] = [
     name: "Dashboard",
     icon: LayoutDashboard,
     children: [
-      { name: "Pharmacy Dashboard", href: "/", icon: LayoutDashboard },
+      { name: "Store Dashboard", href: "/", icon: LayoutDashboard },
       { name: "Prescription Dashboard", href: "/prescriptions", icon: FileText, requiredRoles: ["pharmacist", "admin"], hospitalFeature: "prescriptions" },
     ],
   },
   { name: "OPD", href: "/patients", icon: Users, requiredRoles: ["pharmacist", "admin"], hospitalFeature: "opd" },
   {
-    name: "Pharmacy",
+    name: "Store",
+    key: "pharmacy",
     icon: ShoppingCart,
     requiredRoles: ["cashier", "pharmacist", "admin"],
     children: [
@@ -110,7 +112,8 @@ export const mainNavigation: RegistryNavItem[] = [
         ],
       },
       {
-        name: "Pharmacy Services",
+        name: "Store Services",
+        key: "pharmacy-services",
         icon: Package,
         children: [
           { name: "Opening Stock Entry", href: "/opening-stock/entry", icon: FileCheck, requiredRoles: ["pharmacist", "admin"] },
@@ -125,14 +128,7 @@ export const mainNavigation: RegistryNavItem[] = [
       },
       { name: "Inventory Audit", href: "/inventory/audit", icon: ClipboardCheck, requiredRoles: ["pharmacist", "admin"] },
       { name: "Reports", href: "/reports/pharmacy", icon: BarChart3, requiredRoles: ["pharmacist", "admin"] },
-    ],
-  },
-  {
-    name: "HR",
-    icon: Users,
-    requiredRoles: ["admin"],
-    children: [
-      { name: "Employee Setup", href: "/users", icon: UserCog, requiredRoles: ["admin"] },
+      { name: "Stock Alerts", href: "/alerts", icon: Bell, requiredRoles: ["pharmacist", "admin"] },
     ],
   },
   {
@@ -148,18 +144,13 @@ export const mainNavigation: RegistryNavItem[] = [
     ],
   },
   {
-    name: "Settings & Security",
-    icon: Settings,
+    name: "HR",
+    icon: Users,
     requiredRoles: ["admin"],
     children: [
-      { name: "Cash Point Setup", href: "/settings/cash-points", icon: CreditCard, requiredRoles: ["admin"] },
-      { name: "Store Wise Supplier Discount", href: "/settings/supplier-discounts", icon: DollarSign, requiredRoles: ["admin"] },
-      { name: "System Settings", href: "/settings", icon: Settings, requiredRoles: ["admin"] },
+      { name: "Employee Setup", href: "/users", icon: UserCog, requiredRoles: ["admin"] },
     ],
   },
-];
-
-export const preSystemNavigation: RegistryNavItem[] = [
   {
     name: "Accounts",
     icon: Wallet,
@@ -178,50 +169,6 @@ export const preSystemNavigation: RegistryNavItem[] = [
     ],
   },
   {
-    name: "Organization Account",
-    icon: CreditCard,
-    requiredRoles: ["admin"],
-    motherAccountOnly: true,
-    children: [
-      { name: "My Subscription", href: "/accounts/subscription", icon: CreditCard, requiredRoles: ["admin"], motherAccountOnly: true },
-      { name: "Billing History", href: "/accounts/billing-history", icon: Receipt, requiredRoles: ["admin"], motherAccountOnly: true },
-      { name: "Invoices", href: "/accounts/invoices", icon: FileText, requiredRoles: ["admin"], motherAccountOnly: true },
-      { name: "Pending Payments", href: "/accounts/pending-payments", icon: Clock, requiredRoles: ["admin"], motherAccountOnly: true },
-      { name: "Platform Alerts", href: "/accounts/platform-notifications", icon: Inbox, requiredRoles: ["admin"], motherAccountOnly: true },
-    ],
-  },
-  {
-    name: "E-commerce",
-    icon: ShoppingBag,
-    requiredRoles: ["admin"],
-    children: [
-      { name: "Settings", href: "/ecommerce/settings", icon: Settings, requiredRoles: ["admin"] },
-      { name: "Product Catalog", href: "/ecommerce/products", icon: Package, requiredRoles: ["admin"] },
-      { name: "Orders", href: "/ecommerce/orders", icon: ShoppingCart, requiredRoles: ["admin"] },
-      { name: "Review Moderation", href: "/ecommerce/reviews", icon: Star, requiredRoles: ["admin"] },
-      { name: "Delivery Executives", href: "/ecommerce/delivery-executives", icon: Truck, requiredRoles: ["admin"] },
-      { name: "Analytics", href: "/ecommerce/analytics", icon: TrendingUp, requiredRoles: ["admin"] },
-      { name: "Customer Store", href: "/ecommerce/store", icon: Globe, requiredRoles: ["admin"] },
-    ],
-  },
-];
-
-export const systemNavigation: RegistryNavItem[] = [
-  {
-    name: "Super Admin",
-    icon: Shield,
-    requiredRoles: ["admin"],
-    platformOperatorOnly: true,
-    children: [
-      { name: "Companies", href: "/platform/admin/companies", icon: Building2, requiredRoles: ["admin"], platformOperatorOnly: true },
-      { name: "Users", href: "/platform/admin/users", icon: Users, requiredRoles: ["admin"], platformOperatorOnly: true },
-      { name: "Packages", href: "/platform/admin/packages", icon: Package, requiredRoles: ["admin"], platformOperatorOnly: true },
-      { name: "Notifications", href: "/platform/admin/notifications", icon: Bell, requiredRoles: ["admin"], platformOperatorOnly: true },
-    ],
-  },
-  { name: "Customer Reminders", href: "/customer-reminders", icon: Bell, requiredRoles: ["admin"] },
-  { name: "Stock Alerts", href: "/alerts", icon: Bell, requiredRoles: ["pharmacist", "admin"] },
-  {
     name: "Master Data",
     icon: Database,
     requiredRoles: ["admin"],
@@ -239,6 +186,47 @@ export const systemNavigation: RegistryNavItem[] = [
       { name: "UOM Setup", href: "/master-data/uom", icon: Ruler, requiredRoles: ["admin"] },
       { name: "Rack Setup", href: "/master-data/racks", icon: Warehouse, requiredRoles: ["admin"] },
       { name: "Manufacturer Setup", href: "/master-data/manufacturers", icon: Factory, requiredRoles: ["admin"] },
+    ],
+  },
+  {
+    name: "Settings & Security",
+    icon: Settings,
+    requiredRoles: ["admin"],
+    children: [
+      { name: "Cash Point Setup", href: "/settings/cash-points", icon: CreditCard, requiredRoles: ["admin"] },
+      { name: "Store Wise Supplier Discount", href: "/settings/supplier-discounts", icon: DollarSign, requiredRoles: ["admin"] },
+      { name: "System Settings", href: "/settings", icon: Settings, requiredRoles: ["admin"] },
+    ],
+  },
+];
+
+/** E-commerce stays registered for later, but the menu is hidden until the API is mounted. */
+export const preSystemNavigation: RegistryNavItem[] = [];
+
+export const systemNavigation: RegistryNavItem[] = [
+  {
+    name: "Super Admin",
+    icon: Shield,
+    requiredRoles: ["admin"],
+    platformOperatorOnly: true,
+    children: [
+      { name: "Companies", href: "/platform/admin/companies", icon: Building2, requiredRoles: ["admin"], platformOperatorOnly: true },
+      { name: "Users", href: "/platform/admin/users", icon: Users, requiredRoles: ["admin"], platformOperatorOnly: true },
+      { name: "Packages", href: "/platform/admin/packages", icon: Package, requiredRoles: ["admin"], platformOperatorOnly: true },
+      { name: "Notifications", href: "/platform/admin/notifications", icon: Bell, requiredRoles: ["admin"], platformOperatorOnly: true },
+    ],
+  },
+  {
+    name: "Organization Account",
+    icon: CreditCard,
+    requiredRoles: ["admin"],
+    motherAccountOnly: true,
+    children: [
+      { name: "My Subscription", href: "/accounts/subscription", icon: CreditCard, requiredRoles: ["admin"], motherAccountOnly: true },
+      { name: "Billing History", href: "/accounts/billing-history", icon: Receipt, requiredRoles: ["admin"], motherAccountOnly: true },
+      { name: "Invoices", href: "/accounts/invoices", icon: FileText, requiredRoles: ["admin"], motherAccountOnly: true },
+      { name: "Pending Payments", href: "/accounts/pending-payments", icon: Clock, requiredRoles: ["admin"], motherAccountOnly: true },
+      { name: "Platform Alerts", href: "/accounts/platform-notifications", icon: Inbox, requiredRoles: ["admin"], motherAccountOnly: true },
     ],
   },
 ];
@@ -293,7 +281,7 @@ export function defaultMenuKeysForLegacyRole(role: AppRole): string[] {
   const all = flattenMenuDefinitions();
   return all
     .filter((m) => {
-      if (m.platform_operator_only) return role === "platform_admin" || role === "admin";
+      if (m.platform_operator_only) return role === "platform_admin";
       if (m.mother_account_only) return false;
       if (!m.default_legacy_roles.length) return role === "admin";
       return m.default_legacy_roles.includes(role);

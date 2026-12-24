@@ -28,7 +28,7 @@ export default function CustomerPortalPending() {
       toast.success("Approved! Opening your portal…");
       window.location.assign("/customer/notifications");
     } else {
-      toast.message("Still waiting for the pharmacy to approve your customer account.");
+      toast.message("Still waiting for the store to approve your customer account.");
     }
   };
 
@@ -44,17 +44,17 @@ export default function CustomerPortalPending() {
           <AuthFormNav showSignOut={Boolean(user)} onSignOut={goToAuth} />
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-6 w-6 text-amber-600 animate-pulse" />
-            Awaiting pharmacy approval
+            Awaiting store approval
           </CardTitle>
           <CardDescription>
             {linkedPharmacy?.name ? (
               <>
                 Your sign-up for <span className="font-medium text-foreground">{linkedPharmacy.name}</span>{" "}
-                is pending. The pharmacy will approve your customer portal access before you can view
+                is pending. The store will approve your customer portal access before you can view
                 reminders and notifications.
               </>
             ) : (
-              "Your customer account is pending approval from your pharmacy."
+              "Your customer account is pending approval from your store."
             )}
           </CardDescription>
         </CardHeader>

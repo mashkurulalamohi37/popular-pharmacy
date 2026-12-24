@@ -13,8 +13,8 @@ export function resolveAppRoleForUi(
 
   const tr = String(tenantRole || '').toLowerCase().trim();
   const ts = String(tenantStatus || '').toLowerCase().trim();
-  // Approved organization owner — full menus including platform admin
-  if (ts === 'active' && tr === 'owner') return 'platform_admin';
+  // Approved organization owner is a pharmacy admin, not a platform operator
+  if (ts === 'active' && tr === 'owner') return 'admin';
 
   if (tr === 'platform_admin') return 'platform_admin';
   if (tr === 'customer') return 'customer';
